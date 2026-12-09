@@ -90,6 +90,8 @@ pub enum SocketEvent {
     Udp {
         /// Destination socket.
         socket: SocketId,
+        /// Source IP from the IP header.
+        src_ip: Ipv4Addr,
         /// Datagram.
         datagram: UdpDatagram,
     },
@@ -219,7 +221,11 @@ impl SocketSet {
             .get(&(local_ip, datagram.dst_port))
             .copied()?;
         if self.udp.input(local_ip, src, datagram.clone()) {
-            Some(SocketEvent::Udp { socket, datagram })
+            Some(SocketEvent::Udp {
+                socket,
+                src_ip: src,
+                datagram,
+            })
         } else {
             None
         }

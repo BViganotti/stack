@@ -5,6 +5,16 @@ use std::collections::VecDeque;
 use stack_ip::ipv4::Ipv4Addr;
 use stack_link::MacAddr;
 
+/// Lowercase hex preview capped at `limit` bytes.
+pub fn hex_preview(bytes: &[u8], limit: usize) -> String {
+    let mut out = String::with_capacity(limit.saturating_mul(2));
+    for byte in bytes.iter().take(limit) {
+        use std::fmt::Write;
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
 /// High-level trace category used for filtering in the Studio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TraceKind {
