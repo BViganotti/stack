@@ -163,7 +163,7 @@ fn request_len(buffer: &[u8]) -> Option<usize> {
     }
 }
 
-fn run_case(seed: u64, loss: u32, dup: u32, size: usize) -> Result<Vec<u8>, String> {
+fn run_case(seed: u64, loss: u32, dup: u32, size: usize) -> Result<(Vec<u8>, u64, u64), String> {
     let (mut client, mut server, mut network, _cid) = pair(seed, loss, dup);
     let mut now = 0u64;
     let (client_id, server_id) = handshake(&mut client, &mut server, &mut network, &mut now)
@@ -241,7 +241,10 @@ fn run_case(seed: u64, loss: u32, dup: u32, size: usize) -> Result<Vec<u8>, Stri
         if let Some(file) = &app.verified {
             if file == &expected {
                 // Let FINs drain briefly, but the bytes are already proven.
-                return Ok(file.clone());
+                let retransmissions = client
+                    .snapshot(client_id)
+                    .map_or(0, |snapshot| snapshot.retransmissions);
+                return Ok((file.clone(), network.dropped, retransmissions));
             }
             return Err(format!(
                 "{seed}: bytes differ ({} vs {})",
@@ -280,18 +283,27 @@ fn run_case(seed: u64, loss: u32, dup: u32, size: usize) -> Result<Vec<u8>, Stri
 #[test]
 fn thousand_lossy_transfers_preserve_bytes() {
     let mut completed = 0u32;
+    let mut total_dropped = 0u64;
+    let mut total_retransmissions = 0u64;
     for case in 0..1000u64 {
         let seed = 0x5eed_0000 + case * 104_729;
         let loss = ((case % 9) as u32) * 5_000; // 0..4.0%
         let dup = ((case % 5) as u32) * 3_000; // 0..1.2%
         let size = 256 + ((case % 8) as usize) * 256;
         match run_case(seed, loss, dup, size) {
-            Ok(file) => {
+            Ok((file, dropped, retransmissions)) => {
                 assert_eq!(file.len(), size);
+                total_dropped += dropped;
+                total_retransmissions += retransmissions;
                 completed += 1;
             }
             Err(err) => panic!("trace {case}: {err}"),
         }
     }
     assert_eq!(completed, 1000);
+    assert!(total_dropped > 0, "the traces must actually drop packets");
+    assert!(
+        total_retransmissions > 0,
+        "lossy traces must actually trigger retransmission"
+    );
 }
