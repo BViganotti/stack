@@ -10,7 +10,7 @@
 //!   fragment are present with no holes.
 
 use crate::error::{IpError, Result};
-use crate::ipv4::{Ipv4Addr, Ipv4Header, Ipv4Packet, Protocol};
+use crate::ipv4::{Ipv4Addr, Ipv4Header, Ipv4Packet};
 use std::collections::BTreeMap;
 
 /// Hard limits for the reassembler. All fields are clamped by [`Self::sanitized`].
