@@ -76,3 +76,20 @@ Keep a Changelog and the project uses a pre-1.0 `0.x` scheme.
   stack counter; no synthetic curve or fabricated throughput is shown.
 - Browser tooling (Playwright/Node) is development-only and is not required to
   build or run the product.
+
+### Hardening
+
+- Added bounded-memory acceptance sweeps for link queues, fragment reassembly,
+  out-of-order TCP data, UDP sockets, DHCP pools, TCP send buffers, event queues
+  and trace rings.
+- Fixed an unbounded ephemeral UDP bind path: the socket cap is now enforced
+  before port allocation.
+- Added independent slow checksum/CRC reference tests, golden DNS wire bytes,
+  reverse-order fragmentation/reassembly and TCP/UDP pseudo-header checks.
+- Added real Reno congestion-history invariants and a deterministic 1,000-case
+  lossy-transfer sweep that asserts actual drops and retransmissions occurred.
+- Added real Playwright coverage for run/pause/step/reset, cut/heal controls,
+  transfer evidence, TCP/cwnd rendering, packet inspection and node selection.
+- Measured LLVM line coverage (84.29%) and recorded the reproducible command.
+- Added local `scripts/verify.sh` (build/tests/examples/dependency audit/10k
+  fuzz) and `scripts/coverage.sh`; no CI workflows are created.
