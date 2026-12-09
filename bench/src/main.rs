@@ -1,7 +1,11 @@
 //! Self-contained benchmark harness. No criterion, no external crates: each
 //! number printed here is measured with `std::time::Instant` on this machine.
 
+use stack_app::dns::{DnsMessage, DnsName, DnsType};
+use stack_app::udp::UdpDatagram;
 use stack_ip::checksum::internet_checksum;
+use stack_ip::ipv4::{Ipv4Addr, Ipv4Header, Ipv4Packet, Protocol};
+use stack_ip::reassembly::{Reassembler, ReassemblyConfig};
 use stack_link::ethernet::EthernetFrame;
 use stack_tcp::segment::{TcpFlags, TcpSegment};
 use std::hint::black_box;
@@ -100,6 +104,26 @@ fn main() {
     println!("machine stdout is real measured time; no synthetic samples");
 
     let frame = valid_frame();
+    let ip = Ipv4Packet::parse(&frame[14..frame.len() - 4], true).unwrap();
+    let ip_bytes = ip.encode().unwrap();
+    let mut tcp_segment = TcpSegment::new(50000, 443, 0x1122_3344, 0x5566_7788, TcpFlags::ACK, 65535);
+    tcp_segment.payload = vec![0x5a; 1200];
+    let tcp_bytes = tcp_segment
+        .encode(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 2))
+        .unwrap();
+    let mut udp = UdpDatagram::new(53000, 53, vec![0x42; 512]).unwrap();
+    let udp_bytes = udp.encode(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 2)).unwrap();
+    let dns = DnsMessage::query(7, DnsName::parse("files.stack.local").unwrap(), DnsType::A)
+        .encode()
+        .unwrap();
+    let mut big_header = Ipv4Header::new(
+        Ipv4Addr::new(10, 0, 0, 1),
+        Ipv4Addr::new(10, 0, 0, 2),
+        Protocol::Udp,
+    );
+    big_header.identification = 99;
+    let big_packet = Ipv4Packet::new(big_header, vec![0x77; 4000]).unwrap();
+    let fragment_iters = (iterations / 10).max(1_000);
     let measurements = vec![
         measure("ethernet_decode_fcs", iterations, |_| {
             let decoded = EthernetFrame::decode_with_fcs(black_box(&frame)).unwrap();
@@ -114,6 +138,57 @@ fn main() {
         }),
         measure("internet_checksum_1254", iterations, |_| {
             u64::from(internet_checksum(black_box(&frame)))
+        }),
+        measure("ipv4_parse_verify", iterations, |_| {
+            let packet = Ipv4Packet::parse(black_box(&ip_bytes), true).unwrap();
+            packet.payload.len() as u64
+        }),
+        measure("ipv4_encode", iterations, |_| {
+            black_box(ip.encode().unwrap()).len() as u64
+        }),
+        measure("fragment_reassemble_4k", fragment_iters, |_| {
+            let fragments = big_packet.fragment(600).unwrap();
+            let mut reassembler = Reassembler::new(ReassemblyConfig::default());
+            let mut complete = 0u64;
+            for fragment in &fragments {
+                if reassembler.insert(fragment, 1).unwrap().is_some() {
+                    complete += 1;
+                }
+            }
+            complete
+        }),
+        measure("tcp_parse_verify", iterations, |_| {
+            let segment = TcpSegment::parse(
+                black_box(&tcp_bytes),
+                Ipv4Addr::new(10, 0, 0, 1),
+                Ipv4Addr::new(10, 0, 0, 2),
+                true,
+            )
+            .unwrap();
+            segment.payload.len() as u64
+        }),
+        measure("tcp_encode", iterations, |_| {
+            let mut segment = tcp_segment.clone();
+            black_box(
+                segment
+                    .encode(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 2))
+                    .unwrap(),
+            )
+            .len() as u64
+        }),
+        measure("udp_parse_verify", iterations, |_| {
+            let datagram = UdpDatagram::parse(
+                black_box(&udp_bytes),
+                Ipv4Addr::new(10, 0, 0, 1),
+                Ipv4Addr::new(10, 0, 0, 2),
+                true,
+            )
+            .unwrap();
+            datagram.payload.len() as u64
+        }),
+        measure("dns_query_parse", iterations, |_| {
+            let message = DnsMessage::parse(black_box(&dns)).unwrap();
+            message.questions.len() as u64
         }),
     ];
     for measurement in &measurements {
