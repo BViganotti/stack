@@ -3,14 +3,244 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>Stack — TCP/IP Workbench</title>
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-  <main id="app">
-    <h1>Stack</h1>
-    <p>Loading workbench…</p>
-  </main>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="brand-text">
+          <div class="brand-line">
+            <h1>Stack</h1>
+            <span class="brand-version">v0.1</span>
+          </div>
+          <p>Ethernet · ARP · IP · TCP · DNS · DHCP</p>
+        </div>
+      </div>
+
+      <div class="run-cluster" role="group" aria-label="Simulation controls">
+        <button id="btn-run" class="btn btn-primary" type="button">
+          <span class="btn-icon" aria-hidden="true">▶</span>
+          <span id="run-label">Run demo</span>
+        </button>
+        <button id="btn-step" class="btn" type="button" title="Advance 50 ms">
+          <span aria-hidden="true">⇥</span> Step
+        </button>
+        <button id="btn-reset" class="btn" type="button" title="Reset with seed">
+          <span aria-hidden="true">↺</span> Reset
+        </button>
+        <label class="seed-field">
+          <span>seed</span>
+          <input id="seed-input" type="number" min="1" step="1" value="1592582708" inputmode="numeric">
+        </label>
+        <label class="speed-field">
+          <span>speed</span>
+          <select id="speed-select">
+            <option value="10">0.10×</option>
+            <option value="25">0.25×</option>
+            <option value="50" selected>0.50×</option>
+            <option value="100">1×</option>
+            <option value="200">2×</option>
+            <option value="400">4×</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="status-cluster">
+        <span id="conn-status" class="status-pill status-idle">connecting</span>
+        <span id="run-state" class="status-pill status-ready">ready</span>
+        <span id="clock" class="clock">0.000 s</span>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden" role="alert"></div>
+
+    <main class="workspace">
+      <section class="stage" aria-label="Simulation stage">
+        <div class="panel topology-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Live topology</h2>
+              <p class="subhead">Deterministic impairment model · click a node or link</p>
+            </div>
+            <div class="panel-badges">
+              <span id="scenario-badge" class="badge">dhcp-dns-lossy-transfer</span>
+              <span id="seed-badge" class="badge badge-muted">seed —</span>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="topology" width="980" height="360" aria-label="Network topology with animated packets">
+              Your browser does not support canvas.
+            </canvas>
+            <div class="canvas-legend" aria-hidden="true">
+              <span><i class="dot dot-tcp"></i>TCP</span>
+              <span><i class="dot dot-udp"></i>UDP</span>
+              <span><i class="dot dot-arp"></i>ARP</span>
+              <span><i class="dot dot-icmp"></i>ICMP</span>
+            </div>
+          </div>
+          <div class="link-bar" id="link-bar" aria-label="Link controls"></div>
+        </div>
+
+        <div class="metrics" id="metrics" aria-label="Run metrics">
+          <article class="metric-card">
+            <span class="metric-label">sim time</span>
+            <strong id="metric-time">0.000 s</strong>
+            <span class="metric-foot" id="metric-events">0 events</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">frames</span>
+            <strong id="metric-frames">0</strong>
+            <span class="metric-foot" id="metric-drops">0 dropped</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">transfer</span>
+            <strong id="metric-transfer">—</strong>
+            <span class="metric-foot" id="metric-checksum">awaiting</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">congestion</span>
+            <strong id="metric-cwnd">—</strong>
+            <span class="metric-foot" id="metric-retrans">0 retrans</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">throughput</span>
+            <strong id="metric-throughput">—</strong>
+            <span class="metric-foot" id="metric-loss">0.000% loss</span>
+          </article>
+        </div>
+
+        <div class="panel log-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Packet &amp; event log</h2>
+              <p class="subhead">Newest 140 retained events. Select one to inspect.</p>
+            </div>
+            <div class="log-tools">
+              <label class="check"><input id="follow-log" type="checkbox" checked> follow</label>
+              <select id="kind-filter" aria-label="Event kind filter">
+                <option value="all">all kinds</option>
+                <option value="frame">frame</option>
+                <option value="delivery">delivery</option>
+                <option value="drop">drop</option>
+                <option value="arp">arp</option>
+                <option value="ip">ip</option>
+                <option value="icmp">icmp</option>
+                <option value="udp">udp</option>
+                <option value="tcp">tcp</option>
+                <option value="dns">dns</option>
+                <option value="dhcp">dhcp</option>
+                <option value="transfer">transfer</option>
+                <option value="app">app</option>
+              </select>
+            </div>
+          </div>
+          <div class="log-table-wrap">
+            <table class="log-table">
+              <thead>
+                <tr><th>time</th><th>node</th><th>kind</th><th>summary</th></tr>
+              </thead>
+              <tbody id="log-body">
+                <tr class="empty-row"><td colspan="4">Waiting for simulation events…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector panel" aria-label="Inspector">
+        <div class="inspector-tabs" role="tablist">
+          <button class="tab active" data-tab="packet" role="tab" aria-selected="true">Packet</button>
+          <button class="tab" data-tab="tcp" role="tab" aria-selected="false">TCP</button>
+          <button class="tab" data-tab="transfer" role="tab" aria-selected="false">Transfer</button>
+          <button class="tab" data-tab="node" role="tab" aria-selected="false">Node</button>
+        </div>
+
+        <section id="tab-packet" class="tab-panel active" role="tabpanel">
+          <div class="inspector-head">
+            <h2 id="packet-title">Packet inspector</h2>
+            <span id="packet-kind" class="badge badge-muted">—</span>
+          </div>
+          <div id="packet-empty" class="empty-state">
+            <div class="empty-glyph" aria-hidden="true">⌁</div>
+            <p>Select a log entry to decode its Ethernet, IP and transport fields.</p>
+          </div>
+          <div id="packet-view" class="hidden">
+            <div class="layer-stack" id="layer-stack"></div>
+            <div class="hex-head">wire bytes <span id="hex-len"></span></div>
+            <pre id="hex-dump" class="hex-dump" aria-label="Wire hex dump"></pre>
+            <div class="packet-summary" id="packet-summary"></div>
+          </div>
+        </section>
+
+        <section id="tab-tcp" class="tab-panel" role="tabpanel">
+          <div class="inspector-head">
+            <h2>TCP connections</h2>
+            <span id="conn-count" class="badge badge-muted">0</span>
+          </div>
+          <div id="conn-list" class="conn-list">
+            <p class="empty-state small">No connections yet. Run the demo.</p>
+          </div>
+          <div id="conn-detail" class="conn-detail hidden">
+            <div class="conn-head">
+              <strong id="conn-endpoints">—</strong>
+              <span id="conn-state" class="state-chip">—</span>
+            </div>
+            <div class="kv-grid" id="conn-kv"></div>
+            <div class="plot-head">
+              <span>Reno congestion window</span>
+              <span id="cwnd-now" class="mono">—</span>
+            </div>
+            <canvas id="cwnd-canvas" width="520" height="180" aria-label="Congestion window plot"></canvas>
+            <div class="fsm" id="conn-fsm" aria-label="TCP state machine"></div>
+          </div>
+        </section>
+
+        <section id="tab-transfer" class="tab-panel" role="tabpanel">
+          <div class="inspector-head">
+            <h2>Application evidence</h2>
+            <span id="transfer-state" class="badge badge-muted">idle</span>
+          </div>
+          <div class="transfer-block">
+            <div class="transfer-row">
+              <span class="mono">payload.bin</span>
+              <span id="transfer-bytes">0 / 24 KiB</span>
+            </div>
+            <progress id="transfer-progress" max="24576" value="0"></progress>
+            <div class="transfer-meta" id="transfer-meta">Waiting for DNS + TCP.</div>
+          </div>
+          <h3 class="section-title">DHCP leases</h3>
+          <table class="mini-table">
+            <thead><tr><th>MAC</th><th>address</th><th>expires</th></tr></thead>
+            <tbody id="lease-body"><tr><td colspan="3" class="muted">no leases</td></tr></tbody>
+          </table>
+          <h3 class="section-title">DNS</h3>
+          <div class="kv-grid" id="dns-kv"></div>
+        </section>
+
+        <section id="tab-node" class="tab-panel" role="tabpanel">
+          <div class="inspector-head">
+            <h2 id="node-title">Node</h2>
+            <span id="node-kind" class="badge badge-muted">—</span>
+          </div>
+          <div id="node-view" class="empty-state">
+            <div class="empty-glyph" aria-hidden="true">◇</div>
+            <p>Click a topology node to inspect interfaces, routes, sockets and app state.</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Stack is a local deterministic workbench. No external network, crates or CDN.</span>
+      <span class="mono" id="footer-token">loopback · token auth</span>
+    </footer>
+  </div>
   <script src="/assets/app.js"></script>
 </body>
 </html>
