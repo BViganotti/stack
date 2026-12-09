@@ -7,6 +7,8 @@ use stack_ip::checksum::internet_checksum;
 use stack_ip::ipv4::{Ipv4Addr, Ipv4Header, Ipv4Packet, Protocol};
 use stack_ip::reassembly::{Reassembler, ReassemblyConfig};
 use stack_link::ethernet::EthernetFrame;
+use stack_sim::{RunState, Simulation};
+use stack_studio::StudioState;
 use stack_tcp::segment::{TcpFlags, TcpSegment};
 use std::hint::black_box;
 use std::time::Instant;
@@ -124,6 +126,8 @@ fn main() {
     big_header.identification = 99;
     let big_packet = Ipv4Packet::new(big_header, vec![0x77; 4000]).unwrap();
     let fragment_iters = (iterations / 10).max(1_000);
+    let sim_iters = 5u64;
+    let snapshot_iters = 40u64;
     let measurements = vec![
         measure("ethernet_decode_fcs", iterations, |_| {
             let decoded = EthernetFrame::decode_with_fcs(black_box(&frame)).unwrap();
@@ -190,8 +194,45 @@ fn main() {
             let message = DnsMessage::parse(black_box(&dns)).unwrap();
             message.questions.len() as u64
         }),
+        measure("sim_demo_full_run", sim_iters, |i| {
+            let mut sim = Simulation::demo(0x1000 + i).unwrap();
+            sim.run_until_done(12_000_000);
+            let verified = sim.metrics().transfer_verified;
+            let bytes = sim.metrics().transfer_bytes;
+            assert_eq!(sim.state(), RunState::Complete);
+            assert!(verified);
+            bytes
+        }),
+        measure("studio_snapshot_260", snapshot_iters, |i| {
+            let mut state = StudioState::new(0x2000 + i).unwrap();
+            state.step_ms(500);
+            black_box(state.snapshot(260)).to_string().len() as u64
+        }),
     ];
     for measurement in &measurements {
         println!("{}", measurement.line());
     }
+
+    // A final full demo prints the measurable end-to-end evidence.
+    let mut sim = Simulation::demo(0x5eed).unwrap();
+    let start = Instant::now();
+    sim.run_until_done(12_000_000);
+    let elapsed = start.elapsed();
+    let metrics = sim.metrics();
+    println!(
+        "demo_e2e state={:?} sim_us={} events={} trace={} transfer={} verified={} checksum={:?} retrans={} fast={} timeouts={} throughput_bps={} wall_ms={:.3}",
+        sim.state(),
+        sim.now_us(),
+        sim.processed_events(),
+        sim.trace().total(),
+        metrics.transfer_bytes,
+        metrics.transfer_verified,
+        metrics.transfer_checksum,
+        metrics.tcp_retransmissions,
+        metrics.tcp_fast_retransmits,
+        metrics.tcp_timeouts,
+        metrics.throughput_bps(),
+        elapsed.as_secs_f64() * 1000.0
+    );
+    println!("trace_hash={:016x}", sim.trace().hash());
 }
