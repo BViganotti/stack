@@ -2,8 +2,8 @@
 //! view derived from the same deterministic simulation.
 
 use stack_studio::json;
-use stack_studio::Value;
 use stack_studio::StudioState;
+use stack_studio::Value;
 
 fn run_to_complete(state: &mut StudioState) {
     state.set_playing(true);
@@ -48,17 +48,41 @@ fn completed_snapshot_contains_transfer_cwnd_and_metrics() {
     let mut state = StudioState::new(7).unwrap();
     run_to_complete(&mut state);
     let snapshot = state.snapshot(260);
-    assert_eq!(snapshot.get("state").and_then(Value::as_str), Some("complete"));
-    assert_eq!(snapshot.get("terminal").and_then(Value::as_bool), Some(true));
+    assert_eq!(
+        snapshot.get("state").and_then(Value::as_str),
+        Some("complete")
+    );
+    assert_eq!(
+        snapshot.get("terminal").and_then(Value::as_bool),
+        Some(true)
+    );
     let transfer = snapshot.get("transfer").unwrap();
-    assert_eq!(transfer.get("file").and_then(Value::as_str), Some("payload.bin"));
-    assert_eq!(transfer.get("bytes").and_then(Value::as_u64), Some(24 * 1024));
+    assert_eq!(
+        transfer.get("file").and_then(Value::as_str),
+        Some("payload.bin")
+    );
+    assert_eq!(
+        transfer.get("bytes").and_then(Value::as_u64),
+        Some(24 * 1024)
+    );
     assert!(transfer.get("checksum").and_then(Value::as_u64).is_some());
     let metrics = snapshot.get("metrics").unwrap();
-    assert_eq!(metrics.get("transfer_verified").and_then(Value::as_bool), Some(true));
-    assert!(metrics.get("tcp_retransmissions").and_then(Value::as_u64).unwrap() > 0);
+    assert_eq!(
+        metrics.get("transfer_verified").and_then(Value::as_bool),
+        Some(true)
+    );
+    assert!(
+        metrics
+            .get("tcp_retransmissions")
+            .and_then(Value::as_u64)
+            .unwrap()
+            > 0
+    );
     assert!(metrics.get("frames_sent").and_then(Value::as_u64).unwrap() > 0);
-    let connections = snapshot.get("connections").and_then(Value::as_array).unwrap();
+    let connections = snapshot
+        .get("connections")
+        .and_then(Value::as_array)
+        .unwrap();
     assert!(connections.len() >= 2);
     let mut saw_history = false;
     for conn in connections {
@@ -77,9 +101,15 @@ fn completed_snapshot_contains_transfer_cwnd_and_metrics() {
         }
     }
     assert!(saw_history, "completed demo should have cwnd samples");
-    let leases = snapshot.get("lease_rows").and_then(Value::as_array).unwrap();
+    let leases = snapshot
+        .get("lease_rows")
+        .and_then(Value::as_array)
+        .unwrap();
     assert_eq!(leases.len(), 1);
-    assert_eq!(leases[0].get("ip").and_then(Value::as_str), Some("10.0.0.100"));
+    assert_eq!(
+        leases[0].get("ip").and_then(Value::as_str),
+        Some("10.0.0.100")
+    );
     let dns = snapshot.get("dns_answers").and_then(Value::as_u64).unwrap();
     assert!(dns >= 1);
     let trace = snapshot.get("trace").and_then(Value::as_array).unwrap();
@@ -100,7 +130,9 @@ fn studio_controls_keep_snapshot_consistent() {
         .find(|l| l.get("id").and_then(Value::as_u64) == Some(1))
         .unwrap();
     assert_eq!(
-        link.get("config").and_then(|c| c.get("up")).and_then(Value::as_bool),
+        link.get("config")
+            .and_then(|c| c.get("up"))
+            .and_then(Value::as_bool),
         Some(false)
     );
     assert_eq!(

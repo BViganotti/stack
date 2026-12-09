@@ -85,9 +85,7 @@ fn arp_cache_expires_and_flushes_pending() {
         ARP_TTL_US,
     );
     assert_eq!(
-        client.interfaces[0]
-            .arp
-            .lookup(ArpIpv4([10, 0, 0, 1]), 10),
+        client.interfaces[0].arp.lookup(ArpIpv4([10, 0, 0, 1]), 10),
         Some(server.interfaces[0].mac)
     );
     assert_eq!(
@@ -139,26 +137,16 @@ fn router_ttl_is_decremented_and_expiry_generates_icmp() {
     let src_ip = ip("10.0.0.2");
     let dst_ip = ip("10.0.1.9");
     let src_mac = MacAddr::from_seed(503);
-    router.interfaces[0].arp.insert(
-        ArpIpv4(src_ip.octets()),
-        src_mac,
-        0,
-        ARP_TTL_US,
-    );
+    router.interfaces[0]
+        .arp
+        .insert(ArpIpv4(src_ip.octets()), src_mac, 0, ARP_TTL_US);
     let dst_mac = MacAddr::from_seed(504);
-    router.interfaces[1].arp.insert(
-        ArpIpv4(dst_ip.octets()),
-        dst_mac,
-        0,
-        ARP_TTL_US,
-    );
+    router.interfaces[1]
+        .arp
+        .insert(ArpIpv4(dst_ip.octets()), dst_mac, 0, ARP_TTL_US);
     let packet = echo("10.0.0.2", "10.0.1.9", 64);
-    let frame = EthernetFrame::ipv4(
-        router.interfaces[0].mac,
-        src_mac,
-        packet.encode().unwrap(),
-    )
-    .unwrap();
+    let frame =
+        EthernetFrame::ipv4(router.interfaces[0].mac, src_mac, packet.encode().unwrap()).unwrap();
     let out = router.receive_frame(stack_sim::LinkId(1), &frame, 10);
     assert_eq!(router.forwarded(), 1);
     assert!(out.frames.len() == 1);
@@ -167,12 +155,8 @@ fn router_ttl_is_decremented_and_expiry_generates_icmp() {
     assert_eq!(forwarded.header.dst, dst_ip);
 
     let expired = echo("10.0.0.2", "10.0.1.9", 1);
-    let frame = EthernetFrame::ipv4(
-        router.interfaces[0].mac,
-        src_mac,
-        expired.encode().unwrap(),
-    )
-    .unwrap();
+    let frame =
+        EthernetFrame::ipv4(router.interfaces[0].mac, src_mac, expired.encode().unwrap()).unwrap();
     let out = router.receive_frame(stack_sim::LinkId(1), &frame, 20);
     assert!(out
         .traces

@@ -12,20 +12,28 @@ fn congestion_history_is_real_and_within_invariants() {
     let mut total_fast = 0u64;
     let mut saw_growth = false;
     for case in 0..12u64 {
-        let (mut client, mut server, mut network, _) = pair(9000 + case, 5_000 + (case as u32 * 2_000), 0);
+        let (mut client, mut server, mut network, _) =
+            pair(9000 + case, 5_000 + (case as u32 * 2_000), 0);
         let mut now = 0u64;
-        let (client_id, server_id) = handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
+        let (client_id, server_id) =
+            handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
         let payload: Vec<u8> = (0..16 * 1024).map(|i| (i as u8).wrapping_mul(31)).collect();
         let (accepted, events) = client.send(client_id, &payload, now).unwrap();
         assert_eq!(accepted, payload.len());
         network.schedule_events(events, true, now);
         let end = now + 30_000_000;
         while now < end {
-            network.pump(&mut client, &mut server, &mut now, 10_000, end, |_, _, _| {});
-            if server
-                .snapshot(server_id)
-                .is_some_and(|s| s.state == TcpState::Established && s.bytes_received >= payload.len() as u64)
-            {
+            network.pump(
+                &mut client,
+                &mut server,
+                &mut now,
+                10_000,
+                end,
+                |_, _, _| {},
+            );
+            if server.snapshot(server_id).is_some_and(|s| {
+                s.state == TcpState::Established && s.bytes_received >= payload.len() as u64
+            }) {
                 break;
             }
         }
@@ -63,7 +71,10 @@ fn congestion_history_is_real_and_within_invariants() {
     assert_eq!(cases, 12);
     assert!(saw_growth, "slow start should grow cwnd");
     assert!(total_retransmissions > 0, "lossy cases must retransmit");
-    assert!(total_fast > 0, "duplicate ACK losses should trigger fast retransmit");
+    assert!(
+        total_fast > 0,
+        "duplicate ACK losses should trigger fast retransmit"
+    );
 }
 
 #[test]

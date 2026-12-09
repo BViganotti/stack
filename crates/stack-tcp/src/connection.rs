@@ -559,9 +559,7 @@ impl TcpConnection {
     pub fn stats(&self) -> ConnStats {
         let mut stats = self.stats;
         stats.fast_retransmits = self.congestion.fast_retransmits();
-        stats.timeouts = stats
-            .timeouts
-            .saturating_add(self.congestion.timeouts());
+        stats.timeouts = stats.timeouts.saturating_add(self.congestion.timeouts());
         stats
     }
 

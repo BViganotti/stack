@@ -22,7 +22,13 @@ fn sends(events: &[EndpointEvent]) -> Vec<TcpSegment> {
 fn unacknowledged_syn_retransmits_with_backoff() {
     let mut client = TcpEndpoint::new(1, EndpointConfig::default());
     let (id, events) = client
-        .connect_from(common::CLIENT_IP, common::CLIENT_PORT, common::SERVER_IP, common::SERVER_PORT, 0)
+        .connect_from(
+            common::CLIENT_IP,
+            common::CLIENT_PORT,
+            common::SERVER_IP,
+            common::SERVER_PORT,
+            0,
+        )
         .unwrap();
     let first = sends(&events).pop().unwrap();
     assert!(first.flags.contains(TcpFlags::SYN));
@@ -53,7 +59,8 @@ fn unacknowledged_syn_retransmits_with_backoff() {
 fn established_connection_challenges_bad_ack_and_syn() {
     let (mut client, mut server, mut network, _) = pair(55, 0, 0);
     let mut now = 0;
-    let (client_id, server_id) = handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
+    let (client_id, server_id) =
+        handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
     let client_snap = client.snapshot(client_id).unwrap();
     let server_snap = server.snapshot(server_id).unwrap();
     let bad_ack = TcpSegment::new(
@@ -66,7 +73,10 @@ fn established_connection_challenges_bad_ack_and_syn() {
     );
     let events = client.input(common::CLIENT_IP, common::SERVER_IP, &bad_ack, now);
     let replies = sends(&events);
-    assert_eq!(client.snapshot(client_id).unwrap().state, TcpState::Established);
+    assert_eq!(
+        client.snapshot(client_id).unwrap().state,
+        TcpState::Established
+    );
     assert!(!replies.is_empty(), "invalid ACK must be challenged");
     assert!(replies[0].flags.contains(TcpFlags::ACK));
 
@@ -89,7 +99,8 @@ fn established_connection_challenges_bad_ack_and_syn() {
 fn zero_peer_window_blocks_data_until_update() {
     let (mut client, mut server, mut network, _) = pair(77, 0, 0);
     let mut now = 0;
-    let (client_id, server_id) = handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
+    let (client_id, server_id) =
+        handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
     let client_snap = client.snapshot(client_id).unwrap();
     let server_snap = server.snapshot(server_id).unwrap();
     let close_window = TcpSegment::new(
@@ -102,9 +113,14 @@ fn zero_peer_window_blocks_data_until_update() {
     );
     let _ = client.input(common::CLIENT_IP, common::SERVER_IP, &close_window, now);
     now += 1_000;
-    let (accepted, events) = client.send(client_id, b"blocked by zero window", now).unwrap();
+    let (accepted, events) = client
+        .send(client_id, b"blocked by zero window", now)
+        .unwrap();
     assert_eq!(accepted, 22);
-    assert!(sends(&events).is_empty(), "zero window must block transmission");
+    assert!(
+        sends(&events).is_empty(),
+        "zero window must block transmission"
+    );
     assert!(client.snapshot(client_id).unwrap().queued_send >= 22);
 
     let open_window = TcpSegment::new(
@@ -115,7 +131,12 @@ fn zero_peer_window_blocks_data_until_update() {
         TcpFlags::ACK,
         8192,
     );
-    let events = client.input(common::CLIENT_IP, common::SERVER_IP, &open_window, now + 1_000);
+    let events = client.input(
+        common::CLIENT_IP,
+        common::SERVER_IP,
+        &open_window,
+        now + 1_000,
+    );
     let data = sends(&events);
     assert!(!data.is_empty(), "window update should release queued data");
     assert!(data.iter().any(|segment| !segment.payload.is_empty()));
@@ -125,7 +146,8 @@ fn zero_peer_window_blocks_data_until_update() {
 fn reset_tears_down_only_the_matching_connection() {
     let (mut client, mut server, mut network, _) = pair(99, 0, 0);
     let mut now = 0;
-    let (client_id, server_id) = handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
+    let (client_id, server_id) =
+        handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
     let rst = TcpSegment::new(
         common::CLIENT_PORT,
         common::SERVER_PORT,
@@ -135,7 +157,12 @@ fn reset_tears_down_only_the_matching_connection() {
         0,
     );
     let events = server.input(common::SERVER_IP, common::CLIENT_IP, &rst, now);
-    assert!(events.iter().any(|event| matches!(event, EndpointEvent::Reset { .. })));
+    assert!(events
+        .iter()
+        .any(|event| matches!(event, EndpointEvent::Reset { .. })));
     assert_eq!(server.snapshot(server_id).unwrap().state, TcpState::Closed);
-    assert_eq!(client.snapshot(client_id).unwrap().state, TcpState::Established);
+    assert_eq!(
+        client.snapshot(client_id).unwrap().state,
+        TcpState::Established
+    );
 }

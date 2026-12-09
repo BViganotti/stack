@@ -17,8 +17,12 @@ fn config() -> ServerConfig {
 
 fn connect(handle: &ServerHandle) -> TcpStream {
     let mut stream = TcpStream::connect(handle.addr).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    stream.set_write_timeout(Some(Duration::from_secs(5))).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+        .set_write_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
     let _ = &mut stream;
     stream
 }
@@ -44,9 +48,7 @@ fn token_cookie_controls_and_malformed_http() {
 
     let index = request(
         &handle,
-        &format!(
-            "GET /?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
-        ),
+        &format!("GET /?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"),
     );
     assert!(index.starts_with("HTTP/1.1 200"));
     assert!(index.contains("Set-Cookie: stack_token="));
@@ -110,9 +112,7 @@ fn sse_initial_state_is_streamed() {
     let handle = start(config()).unwrap();
     let token = handle.token.as_str().to_string();
     let mut stream = connect(&handle);
-    let raw = format!(
-        "GET /api/stream?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
-    );
+    let raw = format!("GET /api/stream?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
     stream.write_all(raw.as_bytes()).unwrap();
     let mut buffer = [0u8; 8192];
     let mut text = String::new();

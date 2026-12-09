@@ -1,8 +1,8 @@
 //! Link impairment invariant sweep: deterministic plans, bounded in-flight
 //! state, partition semantics and honest counters.
 
-use stack_sim::{DropReason, LinkId, LinkRuntime, Rng};
 use stack_link::link::LinkConfig;
+use stack_sim::{DropReason, LinkId, LinkRuntime, Rng};
 
 fn config(seed: u64) -> LinkConfig {
     LinkConfig {

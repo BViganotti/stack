@@ -14,13 +14,18 @@ fn ten_seeds_complete_with_verified_transfer() {
         assert!(sim.metrics().transfer_checksum.is_some());
         assert!(sim.metrics().frames_sent > 0);
         assert!(sim.trace().total() > 100);
-        assert!(!hashes.contains(&sim.trace().hash()), "distinct seed produced identical trace");
+        assert!(
+            !hashes.contains(&sim.trace().hash()),
+            "distinct seed produced identical trace"
+        );
         hashes.insert(sim.trace().hash());
         // Every connection state shown in the final snapshot comes from the
         // real state machine; no reset/closed connection is presented as open.
         for host in sim.hosts() {
             for conn in host.tcp_snapshots() {
-                assert!(!conn.cwnd_history.is_empty() || conn.state != stack_tcp::TcpState::Established);
+                assert!(
+                    !conn.cwnd_history.is_empty() || conn.state != stack_tcp::TcpState::Established
+                );
             }
         }
     }
