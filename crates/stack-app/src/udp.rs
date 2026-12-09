@@ -211,6 +211,9 @@ impl UdpEndpoint {
 
     /// Binds a UDP socket. Port zero allocates a deterministic ephemeral port.
     pub fn bind(&mut self, local_ip: Ipv4Addr, port: Port) -> AppResult<Port> {
+        if self.binds.len() >= self.config.max_sockets {
+            return Err(AppError::CapacityExceeded);
+        }
         if port == 0 {
             let mut chosen = None;
             for _ in 0..1024 {
@@ -225,9 +228,6 @@ impl UdpEndpoint {
             return Ok(port);
         }
         if self.binds.contains_key(&(local_ip, port)) {
-            return Err(AppError::CapacityExceeded);
-        }
-        if self.binds.len() >= self.config.max_sockets {
             return Err(AppError::CapacityExceeded);
         }
         self.binds.insert((local_ip, port), UdpQueue::new());
