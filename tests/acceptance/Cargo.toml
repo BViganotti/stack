@@ -1,0 +1,16 @@
+[package]
+name = "stack-acceptance"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Acceptance and property tests for Stack"
+publish = false
+
+[dependencies]
+stack-link = { path = "../../crates/stack-link" }
+stack-ip = { path = "../../crates/stack-ip" }
+stack-tcp = { path = "../../crates/stack-tcp" }
+stack-app = { path = "../../crates/stack-app" }
+stack-sim = { path = "../../crates/stack-sim" }
+stack-studio = { path = "../../crates/stack-studio" }

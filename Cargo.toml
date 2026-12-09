@@ -9,6 +9,7 @@ members = [
     "crates/stack-studio",
     "fuzz",
     "bench",
+    "tests/acceptance",
 ]
 
 [workspace.package]
