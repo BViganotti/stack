@@ -41,6 +41,8 @@ dependencies = [
  "stack-app",
  "stack-ip",
  "stack-link",
+ "stack-sim",
+ "stack-studio",
  "stack-tcp",
 ]
 
