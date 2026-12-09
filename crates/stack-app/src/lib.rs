@@ -3,6 +3,7 @@
 pub mod dhcp;
 pub mod dns;
 pub mod error;
+pub mod transfer;
 pub mod udp;
 
 pub use dhcp::{
@@ -14,4 +15,5 @@ pub use dns::{
     DnsServer, DnsType, DnsZone, QueryStart, ResolverEvent,
 };
 pub use error::{AppError, AppResult};
+pub use transfer::{FileCatalog, TransferClient, TransferServer, TransferState};
 pub use udp::{UdpConfig, UdpDatagram, UdpEndpoint};
