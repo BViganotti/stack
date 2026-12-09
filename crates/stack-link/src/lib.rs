@@ -1,5 +1,6 @@
-//! Stack link layer: Ethernet II framing, MAC addresses and FCS.
+//! Stack link layer: Ethernet II framing, ARP, bridges and link models.
 
+pub mod arp;
 pub mod error;
 pub mod ethernet;
 
