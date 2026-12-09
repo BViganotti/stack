@@ -559,7 +559,9 @@ impl TcpConnection {
     pub fn stats(&self) -> ConnStats {
         let mut stats = self.stats;
         stats.fast_retransmits = self.congestion.fast_retransmits();
-        stats.timeouts = self.congestion.timeouts();
+        stats.timeouts = stats
+            .timeouts
+            .saturating_add(self.congestion.timeouts());
         stats
     }
 
@@ -1226,7 +1228,7 @@ impl TcpConnection {
         self.sample_retransmitted = true;
     }
 
-    fn retransmit_oldest(&mut self, now_us: u64, out: &mut Vec<TcpOutput>, timeout: bool) {
+    fn retransmit_oldest(&mut self, now_us: u64, out: &mut Vec<TcpOutput>, _timeout: bool) {
         let unacked = seq_diff(self.snd_una, self.snd_nxt);
         if self.snd_buf.is_empty() {
             if let Some(fin) = self.fin_seq {
@@ -1289,9 +1291,6 @@ impl TcpConnection {
             payload,
         };
         self.emit_send(seg, now_us, out, true);
-        if timeout {
-            self.stats.timeouts = self.stats.timeouts.saturating_add(1);
-        }
     }
 }
 
