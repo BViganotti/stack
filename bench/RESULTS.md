@@ -8,26 +8,31 @@ Recorded 2026-12-09 on:
 * `cargo run --release -p stack-bench` with default 200,000 iterations
 
 ```
-ethernet_decode_fcs          ns/op=    6305.64  ops/s=      158588
-ethernet_encode_fcs          ns/op=   12597.25  ops/s=       79382
-crc32_fcs                    ns/op=    6243.91  ops/s=      160156
-internet_checksum_1254       ns/op=     868.89  ops/s=     1150898
-ipv4_parse_verify            ns/op=      32.73  ops/s=    30551843
-ipv4_encode                  ns/op=      57.21  ops/s=    17478507
-fragment_reassemble_4k       ns/op=     576.17  ops/s=     1735590
-tcp_parse_verify             ns/op=     866.36  ops/s=     1154252
-tcp_encode                   ns/op=     887.49  ops/s=     1126767
-udp_parse_verify             ns/op=     370.72  ops/s=     2697423
-dns_query_parse              ns/op=     108.65  ops/s=     9203724
-sim_demo_full_run            ns/op= 2817475.00  ops/s=         355
-studio_snapshot_260          ns/op= 2291092.70  ops/s=         436
+stack-bench version=0.1.0 iterations=200000
+
+ethernet_decode_fcs          ns/op=   10161.09  ops/s=       98415
+ethernet_encode_fcs          ns/op=   24850.89  ops/s=       40240
+crc32_fcs                    ns/op=   10661.61  ops/s=       93794
+internet_checksum_1254       ns/op=    1873.40  ops/s=      533790
+ipv4_parse_verify            ns/op=      52.50  ops/s=    19046409
+ipv4_encode                  ns/op=     113.19  ops/s=     8835061
+fragment_reassemble_4k       ns/op=    1549.52  ops/s=      645363
+tcp_parse_verify             ns/op=    1803.76  ops/s=      554398
+tcp_encode                   ns/op=    1798.28  ops/s=      556088
+udp_parse_verify             ns/op=     733.67  ops/s=     1363002
+dns_query_parse              ns/op=     228.60  ops/s=     4374529
+sim_demo_full_run            ns/op= 4787333.20  ops/s=         209
+studio_snapshot_260          ns/op= 2261257.30  ops/s=         442
+
 demo_e2e state=Complete sim_us=2150000 events=2364 trace=1287
-  transfer=24576 verified=true retrans=3 fast=3 timeouts=0
-  throughput_bps=1666536 wall_ms=2.710
+  transfer=24576 verified=true checksum=4225114412
+  retrans=3 fast=3 timeouts=0
+  throughput_bps=1666536 wall_ms=2.688
   trace_hash=b6bb110667ec8e53
 ```
 
-The checksummed Ethernet FCS path is intentionally bitwise-clear rather than
-table-driven; it is not a performance claim. Protocol parse costs are dominated
-by the exact bounds checks and checksum verification that the soundness tests
-exercise.
+The two runs recorded during development showed the same e2e checksum and trace
+hash with slightly different wall times (machine load). The checksummed
+Ethernet FCS path is intentionally bitwise-clear rather than table-driven; it is
+not a performance claim. Protocol parse costs are dominated by exact bounds and
+checksum verification.
