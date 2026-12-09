@@ -69,7 +69,7 @@ the same trace hash; the determinism tests assert this.
 ### Where are the benchmark and coverage numbers?
 
 `bench/RESULTS.md` records a real release run; `docs/COVERAGE.md` records the
-LLVM measurement (84.29% lines at the time of writing); `FINAL_REPORT.md` gives
+LLVM measurement (84.63% lines at the time of writing); `FINAL_REPORT.md` gives
 the final summary and commands. Numbers are measured, not estimated.
 
 ### What is not in scope?

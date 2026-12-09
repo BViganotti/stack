@@ -90,6 +90,6 @@ Keep a Changelog and the project uses a pre-1.0 `0.x` scheme.
   lossy-transfer sweep that asserts actual drops and retransmissions occurred.
 - Added real Playwright coverage for run/pause/step/reset, cut/heal controls,
   transfer evidence, TCP/cwnd rendering, packet inspection and node selection.
-- Measured LLVM line coverage (84.29%) and recorded the reproducible command.
+- Measured LLVM line coverage (84.63%) and recorded the reproducible command.
 - Added local `scripts/verify.sh` (build/tests/examples/dependency audit/10k
   fuzz) and `scripts/coverage.sh`; no CI workflows are created.

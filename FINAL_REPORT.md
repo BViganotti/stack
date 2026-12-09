@@ -40,9 +40,9 @@ congestion plots.
 Measured with the Rust toolchain's LLVM instrumentation:
 
 ```
-Regions:   14,612 total, 2,237 missed, 84.69%
-Functions:  1,158 total,   187 missed, 83.85%
-Lines:     12,088 total, 1,899 missed, 84.29%
+Regions:   14,609 total, 2,192 missed, 85.00%
+Functions:  1,158 total,   184 missed, 84.11%
+Lines:     12,085 total, 1,858 missed, 84.63%
 ```
 
 Reproduce with `./scripts/coverage.sh`. The measured source set includes inline
@@ -56,21 +56,21 @@ Measured with `wc -l` over tracked source, excluding `target/` and
 
 | Counted set | Lines |
 |---|---:|
-| Production Rust (crate files excluding inline `#[cfg(test)]` blocks) | 16,028 |
+| Production Rust (crate files excluding inline `#[cfg(test)]` blocks) | 16,026 |
 | Embedded Studio HTML/CSS/JS | 1,721 |
-| **Shippable stack + UI** | **17,749** |
+| **Shippable stack + UI** | **17,747** |
 | Inline Rust unit tests | 3,561 |
-| Acceptance test crate | 2,299 |
+| Acceptance test crate | 2,358 |
 | Fuzz + benchmark harnesses | 429 |
-| All Rust (production + tests/tools) | 22,317 |
-| Documentation (`docs/`, README, CHANGELOG, LIMITATIONS) | 1,403 |
+| All Rust (production + tests/tools) | 22,374 |
+| Documentation (`docs/`, README, CHANGELOG, LIMITATIONS, this report) | 1,546 |
 
-The 17,749-line shippable count is inside PLAN's 17–18k target. The additional
+The 17,747-line shippable count is inside PLAN's 17–18k target. The additional
 test/tooling lines are verification and measurement code, not filler.
 
 ## Commits
 
-**100+ commits** (the exact count is `git rev-list --count HEAD` at delivery),
+**102 commits** at the time this report was refreshed (`git rev-list --count HEAD`; `101` before the refresh commit),
 one per vertical slice/documentation/test unit. Every commit was built and
 tested locally as it was written; the repository has no CI. The public remote is
 `BViganotti/stack` and the final state is pushed to `master`.

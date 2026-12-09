@@ -21,9 +21,9 @@ The script:
 ## Result (2026-12-09)
 
 ```
-Regions:   14,612 total, 2,237 missed, 84.69% covered
-Functions:  1,158 total,   187 missed, 83.85% covered
-Lines:     12,088 total, 1,899 missed, 84.29% covered
+Regions:   14,609 total, 2,192 missed, 85.00% covered
+Functions:  1,158 total,   184 missed, 84.11% covered
+Lines:     12,085 total, 1,858 missed, 84.63% covered
 ```
 
 Selected files (line coverage):
@@ -34,16 +34,16 @@ Selected files (line coverage):
 | `stack-ip/src/checksum.rs` | 89 | 1 | 98.88% |
 | `stack-ip/src/ipv4.rs` | 451 | 36 | 92.02% |
 | `stack-tcp/src/seq.rs` | 15 | 0 | 100.00% |
-| `stack-tcp/src/connection.rs` | 936 | 155 | 83.44% |
+| `stack-tcp/src/connection.rs` | 933 | 148 | 84.14% |
 | `stack-tcp/src/congestion.rs` | 147 | 38 | 74.15% |
 | `stack-app/src/dns.rs` | 906 | 224 | 75.28% |
 | `stack-app/src/udp.rs` | 274 | 20 | 92.70% |
-| `stack-sim/src/simulation.rs` | 631 | 107 | 83.04% |
+| `stack-sim/src/simulation.rs` | 631 | 94 | 85.10% |
 | `stack-sim/src/trace.rs` | 200 | 3 | 98.50% |
 | `stack-studio/src/state.rs` | 484 | 13 | 97.31% |
-| `stack-studio/src/http.rs` | 346 | 40 | 88.44% |
-| `stack-studio/src/server.rs` | 417 | 85 | 79.62% |
-| **TOTAL** | **12,088** | **1,899** | **84.29%** |
+| `stack-studio/src/http.rs` | 346 | 35 | 89.88% |
+| `stack-studio/src/server.rs` | 417 | 75 | 82.01% |
+| **TOTAL** | **12,085** | **1,858** | **84.63%** |
 
 The total includes inline `#[cfg(test)]` modules (unit tests live in the same
 files) and binary entry points that are exercised by integration tests rather
