@@ -1,0 +1,13 @@
+[package]
+name = "stack-fuzz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Deterministic in-repo fuzz harness for Stack"
+
+[dependencies]
+stack-link = { path = "../crates/stack-link" }
+stack-ip = { path = "../crates/stack-ip" }
+stack-tcp = { path = "../crates/stack-tcp" }
+stack-app = { path = "../crates/stack-app" }

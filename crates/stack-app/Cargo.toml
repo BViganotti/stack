@@ -1,0 +1,11 @@
+[package]
+name = "stack-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Stack TCP/IP workbench: app layer"
+
+[dependencies]
+stack-ip = { path = "../stack-ip" }
+stack-tcp = { path = "../stack-tcp" }
