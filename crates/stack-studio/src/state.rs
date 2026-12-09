@@ -2,7 +2,7 @@
 
 use crate::json::Value;
 use stack_ip::ipv4::Ipv4Addr;
-use stack_sim::{RunState, Simulation};
+use stack_sim::Simulation;
 use std::collections::BTreeMap;
 
 /// Mutable state protected by the server's mutex.

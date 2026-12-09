@@ -3,6 +3,18 @@
 version = 3
 
 [[package]]
+name = "stack-acceptance"
+version = "0.1.0"
+dependencies = [
+ "stack-app",
+ "stack-ip",
+ "stack-link",
+ "stack-sim",
+ "stack-studio",
+ "stack-tcp",
+]
+
+[[package]]
 name = "stack-app"
 version = "0.1.0"
 dependencies = [
