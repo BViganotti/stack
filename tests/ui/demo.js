@@ -78,6 +78,14 @@ async function main() {
     assert.match(await page.locator("#metric-checksum").textContent(), /fnv 0x[0-9a-f]{8}/);
     assert.ok((await page.locator("#metric-frames").textContent()).length > 0);
 
+    // Impairment controls mutate the running link and restore it.
+    const cut = page.locator("#link-bar .link-chip").first().locator("button");
+    assert.equal(await cut.textContent(), "cut");
+    await cut.click();
+    await page.waitForFunction(() => document.querySelector("#link-bar .link-chip").classList.contains("down"), null, { timeout: 10000 });
+    await page.locator("#link-bar .link-chip").first().locator("button").click();
+    await page.waitForFunction(() => !document.querySelector("#link-bar .link-chip").classList.contains("down"), null, { timeout: 10000 });
+
     // Application evidence tab: lease, DNS and checksum.
     await page.click('[data-tab="transfer"]');
     assert.match(await page.locator("#transfer-bytes").textContent(), /24,576 \/ 24 KiB/);
@@ -122,6 +130,11 @@ async function main() {
     await page.click("#btn-reset");
     await page.waitForFunction(() => document.getElementById("seed-badge").textContent.includes("777"), null, { timeout: 10000 });
     assert.equal(await page.locator("#run-state").textContent(), "ready");
+    await page.click("#btn-step");
+    await page.waitForFunction(() => {
+      const readout = document.getElementById("clock");
+      return readout && readout.textContent !== "0.000 s";
+    }, null, { timeout: 10000 });
 
     await page.screenshot({ path: "/tmp/stack_playwright.png", fullPage: true });
     assert.deepEqual(errors, [], `browser errors: ${errors.join("\n")}`);
