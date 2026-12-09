@@ -1,4 +1,4 @@
-.PHONY: build test test-release check acceptance fuzz bench examples studio ui-test verify clean
+.PHONY: build test test-release check acceptance fuzz bench examples studio ui-test verify coverage clean
 
 build:
 	cargo build --release
@@ -32,6 +32,9 @@ ui-test:
 
 verify:
 	./scripts/verify.sh
+
+coverage:
+	./scripts/coverage.sh
 
 clean:
 	cargo clean
