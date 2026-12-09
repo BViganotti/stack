@@ -1,11 +1,14 @@
-//! Stack TCP: codec, sequence arithmetic, RTT and reassembly.
+//! Stack TCP: segment codec, sequence arithmetic, RTT, reassembly and a
+//! deterministic Reno connection state machine.
 
+pub mod congestion;
 pub mod error;
 pub mod reassembly;
 pub mod rtt;
 pub mod segment;
 pub mod seq;
 
+pub use congestion::{CongestionConfig, CongestionController, CongestionState};
 pub use error::{TcpError, TcpResult};
 pub use reassembly::{OooBuffer, OooConfig};
 pub use rtt::RttEstimator;
