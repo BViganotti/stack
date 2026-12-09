@@ -1,3 +1,122 @@
+//! Self-contained benchmark harness. No criterion, no external crates: each
+//! number printed here is measured with `std::time::Instant` on this machine.
+
+use stack_ip::checksum::internet_checksum;
+use stack_link::ethernet::EthernetFrame;
+use stack_tcp::segment::{TcpFlags, TcpSegment};
+use std::hint::black_box;
+use std::time::Instant;
+
+struct Measurement {
+    name: &'static str,
+    iterations: u64,
+    total_ns: u128,
+    checksum: u64,
+}
+
+impl Measurement {
+    fn ns_per_op(&self) -> f64 {
+        self.total_ns as f64 / self.iterations as f64
+    }
+    fn ops_per_sec(&self) -> f64 {
+        1_000_000_000.0 / self.ns_per_op()
+    }
+    fn line(&self) -> String {
+        format!(
+            "{:<28} iters={:>9} ns/op={:>10.2} ops/s={:>12.0} checksum={:016x}",
+            self.name,
+            self.iterations,
+            self.ns_per_op(),
+            self.ops_per_sec(),
+            self.checksum
+        )
+    }
+}
+
+fn measure<F>(name: &'static str, iterations: u64, mut f: F) -> Measurement
+where
+    F: FnMut(u64) -> u64,
+{
+    for i in 0..1_000 {
+        black_box(f(i));
+    }
+    let start = Instant::now();
+    let mut checksum = 0u64;
+    for i in 0..iterations {
+        checksum = checksum.wrapping_add(f(i));
+    }
+    let total_ns = start.elapsed().as_nanos();
+    black_box(checksum);
+    Measurement {
+        name,
+        iterations,
+        total_ns,
+        checksum,
+    }
+}
+
+fn valid_frame() -> Vec<u8> {
+    let mut segment = TcpSegment::new(
+        40000,
+        80,
+        0x1020_3040,
+        0x5060_7080,
+        TcpFlags::ACK.union(TcpFlags::PSH),
+        64240,
+    );
+    segment.payload = vec![0xab; 1200];
+    let tcp = segment
+        .encode(
+            stack_ip::Ipv4Addr::new(10, 0, 0, 1),
+            stack_ip::Ipv4Addr::new(10, 0, 0, 2),
+        )
+        .unwrap();
+    let mut header = stack_ip::Ipv4Header::new(
+        stack_ip::Ipv4Addr::new(10, 0, 0, 1),
+        stack_ip::Ipv4Addr::new(10, 0, 0, 2),
+        stack_ip::Protocol::Tcp,
+    );
+    header.identification = 7;
+    let packet = stack_ip::Ipv4Packet::new(header, tcp).unwrap().encode().unwrap();
+    let frame = EthernetFrame::ipv4(
+        stack_link::MacAddr([2, 0, 0, 0, 0, 2]),
+        stack_link::MacAddr([2, 0, 0, 0, 0, 1]),
+        packet,
+    )
+    .unwrap();
+    frame.encode_with_fcs()
+}
+
 fn main() {
-    println!("stack-bench placeholder");
+    let iterations: u64 = std::env::var("BENCH_ITERS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(200_000)
+        .clamp(1_000, 10_000_000);
+    println!(
+        "stack-bench version={} iterations={iterations}",
+        stack_studio::assets::VERSION
+    );
+    println!("machine stdout is real measured time; no synthetic samples");
+
+    let frame = valid_frame();
+    let measurements = vec![
+        measure("ethernet_decode_fcs", iterations, |_| {
+            let decoded = EthernetFrame::decode_with_fcs(black_box(&frame)).unwrap();
+            decoded.payload.len() as u64
+        }),
+        measure("ethernet_encode_fcs", iterations, |_| {
+            let decoded = EthernetFrame::decode_with_fcs(black_box(&frame)).unwrap();
+            black_box(decoded.encode_with_fcs()).len() as u64
+        }),
+        measure("crc32_fcs", iterations, |_| {
+            u64::from(stack_link::crc32(black_box(&frame)))
+        }),
+        measure("internet_checksum_1254", iterations, |_| {
+            u64::from(internet_checksum(black_box(&frame)))
+        }),
+    ];
+    for measurement in &measurements {
+        println!("{}", measurement.line());
+    }
 }
