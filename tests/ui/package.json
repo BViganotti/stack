@@ -1,0 +1,12 @@
+{
+  "name": "stack-ui-test",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Playwright acceptance test for the Stack Studio",
+  "scripts": {
+    "test": "node demo.js"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

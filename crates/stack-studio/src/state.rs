@@ -442,8 +442,8 @@ impl StudioState {
             .collect();
 
         let metrics = sim.metrics();
-        let state_name = if sim.state() == RunState::Ready {
-            "ready"
+        let state_name = if sim.is_terminal() {
+            sim.state().name()
         } else if self.playing {
             "running"
         } else {
