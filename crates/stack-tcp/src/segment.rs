@@ -177,9 +177,7 @@ pub fn parse_options(data: &[u8]) -> TcpResult<Vec<TcpOption>> {
                     return Err(TcpError::BadOptions);
                 }
                 let len = usize::from(data[i]);
-                let end = (i - 1)
-                    .checked_add(len)
-                    .ok_or(TcpError::BadOptions)?;
+                let end = (i - 1).checked_add(len).ok_or(TcpError::BadOptions)?;
                 if len < 2 || end > data.len() {
                     return Err(TcpError::BadOptions);
                 }
@@ -190,9 +188,7 @@ pub fn parse_options(data: &[u8]) -> TcpResult<Vec<TcpOption>> {
                         if len != 4 {
                             return Err(TcpError::BadOptions);
                         }
-                        options.push(TcpOption::Mss(u16::from_be_bytes([
-                            payload[0], payload[1],
-                        ])));
+                        options.push(TcpOption::Mss(u16::from_be_bytes([payload[0], payload[1]])));
                     }
                     3 => {
                         if len != 3 {
@@ -227,8 +223,12 @@ pub fn parse_options(data: &[u8]) -> TcpResult<Vec<TcpOption>> {
                             return Err(TcpError::BadOptions);
                         }
                         options.push(TcpOption::Timestamps {
-                            tsval: u32::from_be_bytes([payload[0], payload[1], payload[2], payload[3]]),
-                            tsecr: u32::from_be_bytes([payload[4], payload[5], payload[6], payload[7]]),
+                            tsval: u32::from_be_bytes([
+                                payload[0], payload[1], payload[2], payload[3],
+                            ]),
+                            tsecr: u32::from_be_bytes([
+                                payload[4], payload[5], payload[6], payload[7],
+                            ]),
                         });
                     }
                     other => options.push(TcpOption::Unknown {
@@ -403,12 +403,7 @@ impl TcpSegment {
         out.extend_from_slice(&self.urgent.to_be_bytes());
         out.extend_from_slice(&options);
         out.extend_from_slice(&self.payload);
-        let checksum = transport_checksum(
-            src.octets(),
-            dst.octets(),
-            Protocol::Tcp.as_u8(),
-            &out,
-        );
+        let checksum = transport_checksum(src.octets(), dst.octets(), Protocol::Tcp.as_u8(), &out);
         self.checksum = checksum;
         out[16..18].copy_from_slice(&checksum.to_be_bytes());
         Ok(out)
@@ -502,7 +497,10 @@ mod tests {
             Err(TcpError::BadChecksum)
         );
         assert!(TcpSegment::parse(&raw, SRC, DST, false).is_ok());
-        assert_eq!(TcpSegment::parse(&raw[..19], SRC, DST, false), Err(TcpError::Truncated));
+        assert_eq!(
+            TcpSegment::parse(&raw[..19], SRC, DST, false),
+            Err(TcpError::Truncated)
+        );
         let mut bad = segment();
         bad.payload = vec![0; TcpSegment::MAX_PAYLOAD + 1];
         assert_eq!(bad.encode(SRC, DST), Err(TcpError::TooLarge));
@@ -554,7 +552,13 @@ mod tests {
         seg.options = opts;
         let raw = seg.encode(SRC, DST).unwrap();
         let parsed = TcpSegment::parse(&raw, SRC, DST, true).unwrap();
-        assert_eq!(parsed.options[0], TcpOption::Unknown { kind: 30, data: vec![0xaa, 0xbb] });
+        assert_eq!(
+            parsed.options[0],
+            TcpOption::Unknown {
+                kind: 30,
+                data: vec![0xaa, 0xbb]
+            }
+        );
     }
 
     #[test]

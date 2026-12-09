@@ -581,12 +581,7 @@ pub struct DhcpConfig {
 
 impl DhcpConfig {
     /// A /24 pool configuration.
-    pub fn slash24(
-        server_ip: Ipv4Addr,
-        pool_start: u8,
-        pool_end: u8,
-        lease_secs: u32,
-    ) -> Self {
+    pub fn slash24(server_ip: Ipv4Addr, pool_start: u8, pool_end: u8, lease_secs: u32) -> Self {
         let octets = server_ip.octets();
         Self {
             server_ip,
@@ -724,8 +719,9 @@ impl DhcpServer {
                                 Lease {
                                     mac,
                                     ip,
-                                    expires_us: now_us
-                                        .saturating_add(u64::from(self.config.lease_secs) * 1_000_000),
+                                    expires_us: now_us.saturating_add(
+                                        u64::from(self.config.lease_secs) * 1_000_000,
+                                    ),
                                     xid: message.xid,
                                 },
                             );
@@ -752,18 +748,12 @@ impl DhcpServer {
                 };
                 if valid {
                     if let Some(lease) = self.leases.get_mut(&mac) {
-                        lease.expires_us = now_us
-                            .saturating_add(u64::from(self.config.lease_secs) * 1_000_000);
+                        lease.expires_us =
+                            now_us.saturating_add(u64::from(self.config.lease_secs) * 1_000_000);
                         lease.xid = message.xid;
                         let ip = lease.ip;
                         self.acks = self.acks.saturating_add(1);
-                        return Some(self.reply(
-                            message,
-                            mac,
-                            ip,
-                            DhcpMessageType::Ack,
-                            now_us,
-                        ));
+                        return Some(self.reply(message, mac, ip, DhcpMessageType::Ack, now_us));
                     }
                 }
                 self.naks = self.naks.saturating_add(1);
@@ -809,7 +799,11 @@ impl DhcpServer {
             return None;
         }
         let start = self.config.pool_start.to_u32();
-        let end = self.config.pool_end.to_u32().min(start.saturating_add(65_535));
+        let end = self
+            .config
+            .pool_end
+            .to_u32()
+            .min(start.saturating_add(65_535));
         for raw in start..=end {
             let ip = Ipv4Addr::from_u32(raw);
             if !self.used.contains(&ip) && !self.bad.contains(&ip) {
@@ -833,7 +827,9 @@ impl DhcpServer {
         reply.siaddr = self.config.server_ip;
         reply.giaddr = request.giaddr;
         reply.flags = request.flags;
-        reply.options.push(DhcpOption::ServerId(self.config.server_ip));
+        reply
+            .options
+            .push(DhcpOption::ServerId(self.config.server_ip));
         if message_type != DhcpMessageType::Nak {
             let seconds = if message_type == DhcpMessageType::Offer {
                 self.config.lease_secs
@@ -841,8 +837,12 @@ impl DhcpServer {
                 self.config.lease_secs
             };
             reply.options.push(DhcpOption::LeaseTime(seconds));
-            reply.options.push(DhcpOption::SubnetMask(self.config.subnet_mask));
-            reply.options.push(DhcpOption::Router(vec![self.config.router]));
+            reply
+                .options
+                .push(DhcpOption::SubnetMask(self.config.subnet_mask));
+            reply
+                .options
+                .push(DhcpOption::Router(vec![self.config.router]));
             if !self.config.dns.is_empty() {
                 reply.options.push(DhcpOption::Dns(self.config.dns.clone()));
             }
@@ -917,12 +917,13 @@ pub struct DhcpClient {
 impl DhcpClient {
     /// Creates a client with a seed derived transaction id.
     pub fn new(mac: ClientMac, seed: u64) -> Self {
-        let mut x = seed ^ u64::from(u32::from_be_bytes([
-            u16::from_be_bytes([mac.0[0], mac.0[1]]) as u8,
-            mac.0[2],
-            mac.0[3],
-            mac.0[4],
-        ]));
+        let mut x = seed
+            ^ u64::from(u32::from_be_bytes([
+                u16::from_be_bytes([mac.0[0], mac.0[1]]) as u8,
+                mac.0[2],
+                mac.0[3],
+                mac.0[4],
+            ]));
         x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         x ^= x >> 31;
@@ -985,19 +986,18 @@ impl DhcpClient {
                 self.state = DhcpClientState::Requesting;
                 self.attempts = 1;
                 self.deadline_us = Some(now_us.saturating_add(1_000_000));
-                let mut request =
-                    DhcpMessage::client(self.xid, self.mac, DhcpMessageType::Request);
-                request.options.insert(
-                    1,
-                    DhcpOption::RequestedIp(message.yiaddr),
-                );
+                let mut request = DhcpMessage::client(self.xid, self.mac, DhcpMessageType::Request);
+                request
+                    .options
+                    .insert(1, DhcpOption::RequestedIp(message.yiaddr));
                 if let Some(server) = self.server_id {
                     request.options.insert(1, DhcpOption::ServerId(server));
                 }
                 DhcpClientEvent::Send(request)
             }
             DhcpMessageType::Ack => {
-                if self.state != DhcpClientState::Requesting && self.state != DhcpClientState::Selecting
+                if self.state != DhcpClientState::Requesting
+                    && self.state != DhcpClientState::Selecting
                 {
                     return DhcpClientEvent::Ignored;
                 }
@@ -1021,9 +1021,7 @@ impl DhcpClient {
                     expires_us: now_us.saturating_add(
                         u64::from(message.lease_time().unwrap_or(3600)) * 1_000_000,
                     ),
-                    server_ip: message
-                        .server_id()
-                        .unwrap_or(Ipv4Addr::UNSPECIFIED),
+                    server_ip: message.server_id().unwrap_or(Ipv4Addr::UNSPECIFIED),
                 };
                 self.config = Some(config);
                 self.state = DhcpClientState::Bound;
@@ -1068,16 +1066,13 @@ impl DhcpClient {
         self.attempts += 1;
         self.deadline_us = Some(now_us.saturating_add(1_000_000));
         match self.state {
-            DhcpClientState::Selecting => {
-                DhcpClientEvent::Send(DhcpMessage::client(
-                    self.xid,
-                    self.mac,
-                    DhcpMessageType::Discover,
-                ))
-            }
+            DhcpClientState::Selecting => DhcpClientEvent::Send(DhcpMessage::client(
+                self.xid,
+                self.mac,
+                DhcpMessageType::Discover,
+            )),
             DhcpClientState::Requesting => {
-                let mut request =
-                    DhcpMessage::client(self.xid, self.mac, DhcpMessageType::Request);
+                let mut request = DhcpMessage::client(self.xid, self.mac, DhcpMessageType::Request);
                 if let Some(ip) = self.offered_ip {
                     request.options.insert(1, DhcpOption::RequestedIp(ip));
                 }
@@ -1097,7 +1092,9 @@ impl DhcpClient {
         self.deadline_us = None;
         let mut message = DhcpMessage::client(self.xid, self.mac, DhcpMessageType::Release);
         message.ciaddr = config.ip;
-        message.options.insert(1, DhcpOption::ServerId(config.server_ip));
+        message
+            .options
+            .insert(1, DhcpOption::ServerId(config.server_ip));
         let _ = now_us;
         Some(message)
     }
@@ -1112,12 +1109,7 @@ mod tests {
     }
 
     fn server() -> DhcpServer {
-        DhcpServer::new(DhcpConfig::slash24(
-            ips("10.0.0.1"),
-            100,
-            110,
-            3600,
-        ))
+        DhcpServer::new(DhcpConfig::slash24(ips("10.0.0.1"), 100, 110, 3600))
     }
 
     #[test]
@@ -1127,8 +1119,10 @@ mod tests {
             ClientMac([2, 0, 0, 0, 0, 1]),
             DhcpMessageType::Discover,
         );
-        msg.options.insert(1, DhcpOption::RequestedIp(ips("10.0.0.100")));
-        msg.options.insert(1, DhcpOption::Dns(vec![ips("10.0.0.1")]));
+        msg.options
+            .insert(1, DhcpOption::RequestedIp(ips("10.0.0.100")));
+        msg.options
+            .insert(1, DhcpOption::Dns(vec![ips("10.0.0.1")]));
         let wire = msg.encode().unwrap();
         assert!(wire.len() >= 300);
         let parsed = DhcpMessage::parse(&wire).unwrap();
@@ -1215,13 +1209,19 @@ mod tests {
         let d = c.start(0);
         let o = s.handle(&d, 0).unwrap();
         let mut req = DhcpMessage::client(1, c.mac(), DhcpMessageType::Request);
-        req.options.insert(1, DhcpOption::RequestedIp(ips("10.0.0.109")));
+        req.options
+            .insert(1, DhcpOption::RequestedIp(ips("10.0.0.109")));
         let nak = s.handle(&req, 0).unwrap();
         assert_eq!(nak.message_type(), Some(DhcpMessageType::Nak));
         let _ = o;
         // Correct request after release.
         let _ = c.on_message(&o, 0);
-        assert!(s.handle(&DhcpMessage::client(1, c.mac(), DhcpMessageType::Release), 0).is_none());
+        assert!(s
+            .handle(
+                &DhcpMessage::client(1, c.mac(), DhcpMessageType::Release),
+                0
+            )
+            .is_none());
         assert!(s.is_empty());
     }
 

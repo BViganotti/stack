@@ -617,10 +617,7 @@ mod tests {
         corrupt[2] = 0;
         corrupt[3] = 25;
         corrupt[1] ^= 0x10;
-        assert_eq!(
-            Ipv4Packet::parse(&corrupt, true),
-            Err(IpError::BadChecksum)
-        );
+        assert_eq!(Ipv4Packet::parse(&corrupt, true), Err(IpError::BadChecksum));
         assert!(Ipv4Packet::parse(&corrupt, false).is_ok());
     }
 
@@ -640,11 +637,11 @@ mod tests {
         assert_eq!(Ipv4Packet::parse(&bad, false), Err(IpError::BadFlags));
         bad[6] = 0x40;
         bad[7] = 1;
+        assert_eq!(Ipv4Packet::parse(&bad, false), Err(IpError::BadFragment));
         assert_eq!(
-            Ipv4Packet::parse(&bad, false),
-            Err(IpError::BadFragment)
+            Ipv4Packet::parse(&raw[..19], false),
+            Err(IpError::Truncated)
         );
-        assert_eq!(Ipv4Packet::parse(&raw[..19], false), Err(IpError::Truncated));
     }
 
     #[test]

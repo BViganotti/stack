@@ -80,7 +80,9 @@ pub struct Request {
 impl Request {
     /// Header lookup.
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.get(&name.to_ascii_lowercase()).map(String::as_str)
+        self.headers
+            .get(&name.to_ascii_lowercase())
+            .map(String::as_str)
     }
 
     /// Query lookup.
@@ -90,13 +92,17 @@ impl Request {
 
     /// True for a JSON content type.
     pub fn is_json(&self) -> bool {
-        self.header("content-type")
-            .is_some_and(|v| v.split(';').next().is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json")))
+        self.header("content-type").is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        })
     }
 
     /// Parses a body as JSON.
     pub fn json(&self) -> Result<crate::json::Value, crate::json::JsonError> {
-        let text = std::str::from_utf8(&self.body).map_err(|_| crate::json::JsonError::BadString)?;
+        let text =
+            std::str::from_utf8(&self.body).map_err(|_| crate::json::JsonError::BadString)?;
         crate::json::parse(text)
     }
 }
@@ -198,9 +204,7 @@ pub fn parse<R: Read>(reader: &mut R) -> Result<Request, HttpError> {
         if name == "transfer-encoding" {
             return Err(HttpError::Unsupported);
         }
-        if headers.insert(name.clone(), value.to_string()).is_some()
-            && name == "content-length"
-        {
+        if headers.insert(name.clone(), value.to_string()).is_some() && name == "content-length" {
             return Err(HttpError::BadContentLength);
         }
     }
@@ -317,12 +321,20 @@ impl Response {
 
     /// A JSON response.
     pub fn json(value: &crate::json::Value) -> Self {
-        Self::new(200, "application/json; charset=utf-8", value.to_string().into_bytes())
+        Self::new(
+            200,
+            "application/json; charset=utf-8",
+            value.to_string().into_bytes(),
+        )
     }
 
     /// A plain text response.
     pub fn text(status: u16, text: &str) -> Self {
-        Self::new(status, "text/plain; charset=utf-8", text.as_bytes().to_vec())
+        Self::new(
+            status,
+            "text/plain; charset=utf-8",
+            text.as_bytes().to_vec(),
+        )
     }
 
     /// An HTML response.
@@ -346,9 +358,7 @@ impl Response {
         let mut out = Vec::with_capacity(256 + self.body.len());
         let reason = reason_phrase(self.status);
         out.extend_from_slice(format!("HTTP/1.1 {} {}\r\n", self.status, reason).as_bytes());
-        out.extend_from_slice(
-            format!("Content-Type: {}\r\n", self.content_type).as_bytes(),
-        );
+        out.extend_from_slice(format!("Content-Type: {}\r\n", self.content_type).as_bytes());
         out.extend_from_slice(format!("Content-Length: {}\r\n", self.body.len()).as_bytes());
         out.extend_from_slice(b"Cache-Control: no-store\r\n");
         out.extend_from_slice(b"X-Content-Type-Options: nosniff\r\n");
@@ -418,7 +428,10 @@ mod tests {
         let req = request(&raw).unwrap();
         assert!(req.is_json());
         assert_eq!(req.param("x"), Some(" "));
-        assert_eq!(req.json().unwrap().get("action").and_then(|v| v.as_str()), Some("step"));
+        assert_eq!(
+            req.json().unwrap().get("action").and_then(|v| v.as_str()),
+            Some("step")
+        );
     }
 
     #[test]
@@ -434,10 +447,7 @@ mod tests {
     #[test]
     fn rejects_bad_request_lines_and_methods() {
         assert_eq!(request(""), Err(HttpError::Truncated));
-        assert_eq!(
-            request("GET /\r\n\r\n"),
-            Err(HttpError::BadRequestLine)
-        );
+        assert_eq!(request("GET /\r\n\r\n"), Err(HttpError::BadRequestLine));
         assert_eq!(
             request("BREW / HTTP/1.1\r\n\r\n"),
             Err(HttpError::BadMethod)
@@ -470,7 +480,10 @@ mod tests {
             "X: y\r\n".repeat(MAX_HEADERS + 1)
         );
         assert_eq!(request(&many), Err(HttpError::TooManyHeaders));
-        let long = format!("GET / HTTP/1.1\r\nX: {}\r\n\r\n", "a".repeat(MAX_HEADER_BYTES));
+        let long = format!(
+            "GET / HTTP/1.1\r\nX: {}\r\n\r\n",
+            "a".repeat(MAX_HEADER_BYTES)
+        );
         assert_eq!(request(&long), Err(HttpError::HeaderTooLarge));
         let bad_header = "GET / HTTP/1.1\r\nBad Header: x\r\n\r\n";
         assert_eq!(request(bad_header), Err(HttpError::BadHeader));

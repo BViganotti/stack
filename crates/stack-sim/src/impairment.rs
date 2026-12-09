@@ -218,13 +218,16 @@ mod tests {
 
     #[test]
     fn deterministic_same_seed_same_plan() {
-        let mut a = LinkRuntime::new(LinkId(1), LinkConfig {
-            loss_ppm: 500_000,
-            duplicate_ppm: 300_000,
-            reorder_ppm: 200_000,
-            jitter_us: 500,
-            ..config()
-        });
+        let mut a = LinkRuntime::new(
+            LinkId(1),
+            LinkConfig {
+                loss_ppm: 500_000,
+                duplicate_ppm: 300_000,
+                reorder_ppm: 200_000,
+                jitter_us: 500,
+                ..config()
+            },
+        );
         let mut b = a.clone();
         let mut ra = Rng::new(99);
         let mut rb = Rng::new(99);

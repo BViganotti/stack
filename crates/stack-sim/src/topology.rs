@@ -244,7 +244,9 @@ impl Topology {
         for node in &self.nodes {
             for iface in &node.interfaces {
                 if !self.links.iter().any(|link| link.id == iface.link) {
-                    return Err(SimError::InvalidTopology("interface references missing link"));
+                    return Err(SimError::InvalidTopology(
+                        "interface references missing link",
+                    ));
                 }
             }
         }
@@ -306,16 +308,14 @@ impl Topology {
     /// Finds the interface index on `node` attached to `link`.
     pub fn interface_for_link(&self, node_id: NodeId, link: LinkId) -> Option<usize> {
         let node = self.node(node_id)?;
-        node.interfaces
-            .iter()
-            .position(|iface| iface.link == link)
+        node.interfaces.iter().position(|iface| iface.link == link)
     }
 
     /// Connected route helper for an interface.
     pub fn connected_route(iface: &InterfaceConfig, index: usize) -> SimResult<Route> {
-        let ip = iface
-            .ip
-            .ok_or(SimError::InvalidTopology("DHCP interface has no static route"))?;
+        let ip = iface.ip.ok_or(SimError::InvalidTopology(
+            "DHCP interface has no static route",
+        ))?;
         let prefix = Ipv4Prefix::new(ip, iface.prefix_len)?;
         Ok(Route::connected(prefix, index as u32))
     }
@@ -425,12 +425,7 @@ mod tests {
 
     #[test]
     fn connected_route_math() {
-        let iface = InterfaceConfig::ipv4(
-            mac(1),
-            Ipv4Addr::new(192, 168, 7, 9),
-            24,
-            LinkId(1),
-        );
+        let iface = InterfaceConfig::ipv4(mac(1), Ipv4Addr::new(192, 168, 7, 9), 24, LinkId(1));
         let route = Topology::connected_route(&iface, 0).unwrap();
         assert_eq!(route.prefix.to_string(), "192.168.7.0/24");
         assert!(Topology::connected_route(&InterfaceConfig::dhcp(mac(2), LinkId(1)), 0).is_err());

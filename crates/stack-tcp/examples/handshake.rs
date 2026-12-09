@@ -46,7 +46,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 queue.push((false, send.segment));
             }
         }
-        let established = client.snapshot(client_id).is_some_and(|s| s.state == TcpState::Established);
+        let established = client
+            .snapshot(client_id)
+            .is_some_and(|s| s.state == TcpState::Established);
         if established && !sent_data {
             sent_data = true;
             let (_, events) = client.send(client_id, b"hello from the TCP workbench", now)?;

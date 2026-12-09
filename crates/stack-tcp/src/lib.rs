@@ -14,9 +14,7 @@ pub use congestion::{CongestionConfig, CongestionController, CongestionState};
 pub use connection::{
     ConnStats, CwndSample, SendSegment, TcpConfig, TcpConnection, TcpOutput, TcpState,
 };
-pub use endpoint::{
-    ConnId, ConnectionSnapshot, EndpointConfig, EndpointEvent, TcpEndpoint,
-};
+pub use endpoint::{ConnId, ConnectionSnapshot, EndpointConfig, EndpointEvent, TcpEndpoint};
 pub use error::{TcpError, TcpResult};
 pub use reassembly::{OooBuffer, OooConfig};
 pub use rtt::RttEstimator;

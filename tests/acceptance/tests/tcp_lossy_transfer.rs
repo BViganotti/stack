@@ -166,9 +166,8 @@ fn request_len(buffer: &[u8]) -> Option<usize> {
 fn run_case(seed: u64, loss: u32, dup: u32, size: usize) -> Result<Vec<u8>, String> {
     let (mut client, mut server, mut network, _cid) = pair(seed, loss, dup);
     let mut now = 0u64;
-    let (client_id, server_id) =
-        handshake(&mut client, &mut server, &mut network, &mut now)
-            .ok_or_else(|| format!("{seed}: handshake failed"))?;
+    let (client_id, server_id) = handshake(&mut client, &mut server, &mut network, &mut now)
+        .ok_or_else(|| format!("{seed}: handshake failed"))?;
     let mut app = App::new();
     app.client_conn = Some(client_id);
     app.server_conn = Some(server_id);
@@ -244,12 +243,21 @@ fn run_case(seed: u64, loss: u32, dup: u32, size: usize) -> Result<Vec<u8>, Stri
                 // Let FINs drain briefly, but the bytes are already proven.
                 return Ok(file.clone());
             }
-            return Err(format!("{seed}: bytes differ ({} vs {})", file.len(), expected.len()));
+            return Err(format!(
+                "{seed}: bytes differ ({} vs {})",
+                file.len(),
+                expected.len()
+            ));
         }
         if app.transfer.state() == TransferState::Failed {
-            return Err(format!("{seed}: transfer failed: {:?}", app.transfer.error()));
+            return Err(format!(
+                "{seed}: transfer failed: {:?}",
+                app.transfer.error()
+            ));
         }
-        if client.snapshot(client_id).is_some_and(|s| s.state == TcpState::Closed)
+        if client
+            .snapshot(client_id)
+            .is_some_and(|s| s.state == TcpState::Closed)
             && app.verified.is_none()
         {
             let cs = client.snapshot(client_id).unwrap();

@@ -41,7 +41,10 @@ impl Route {
     /// A short display string.
     pub fn summary(&self) -> String {
         match self.next_hop {
-            Some(next) => format!("{} via {} dev {} metric {}", self.prefix, next, self.interface, self.metric),
+            Some(next) => format!(
+                "{} via {} dev {} metric {}",
+                self.prefix, next, self.interface, self.metric
+            ),
             None => format!("{} dev {} connected", self.prefix, self.interface),
         }
     }
@@ -279,9 +282,7 @@ impl DistanceVector {
         let stale: Vec<Ipv4Prefix> = self
             .routes
             .iter()
-            .filter(|(prefix, route)| {
-                route.next_hop == Some(neighbor) && !seen.contains(prefix)
-            })
+            .filter(|(prefix, route)| route.next_hop == Some(neighbor) && !seen.contains(prefix))
             .map(|(prefix, _)| *prefix)
             .collect();
         for prefix in stale {
@@ -360,7 +361,9 @@ impl DistanceVector {
         let mut table = RoutingTable::new(self.capacity.max(1));
         for route in self.routes.values() {
             let entry = match route.next_hop {
-                Some(next) => Route::via(route.prefix, next, route.interface, u32::from(route.metric)),
+                Some(next) => {
+                    Route::via(route.prefix, next, route.interface, u32::from(route.metric))
+                }
                 None => Route::connected(route.prefix, route.interface),
             };
             let _ = table.add(entry);
@@ -389,13 +392,28 @@ mod tests {
     #[test]
     fn longest_prefix_match_and_metrics() {
         let mut table = RoutingTable::default();
-        table.add(Route::via(p("0.0.0.0/0"), a("10.0.0.1"), 0, 100)).unwrap();
+        table
+            .add(Route::via(p("0.0.0.0/0"), a("10.0.0.1"), 0, 100))
+            .unwrap();
         table.add(Route::connected(p("10.0.0.0/24"), 1)).unwrap();
-        table.add(Route::via(p("10.0.0.0/16"), a("10.0.1.1"), 2, 5)).unwrap();
-        table.add(Route::via(p("10.0.0.9/32"), a("10.0.0.9"), 1, 9)).unwrap();
-        assert_eq!(table.lookup(a("10.0.0.9")).unwrap().prefix, p("10.0.0.9/32"));
-        assert_eq!(table.lookup(a("10.0.0.8")).unwrap().prefix, p("10.0.0.0/24"));
-        assert_eq!(table.lookup(a("10.0.5.1")).unwrap().prefix, p("10.0.0.0/16"));
+        table
+            .add(Route::via(p("10.0.0.0/16"), a("10.0.1.1"), 2, 5))
+            .unwrap();
+        table
+            .add(Route::via(p("10.0.0.9/32"), a("10.0.0.9"), 1, 9))
+            .unwrap();
+        assert_eq!(
+            table.lookup(a("10.0.0.9")).unwrap().prefix,
+            p("10.0.0.9/32")
+        );
+        assert_eq!(
+            table.lookup(a("10.0.0.8")).unwrap().prefix,
+            p("10.0.0.0/24")
+        );
+        assert_eq!(
+            table.lookup(a("10.0.5.1")).unwrap().prefix,
+            p("10.0.0.0/16")
+        );
         assert_eq!(table.lookup(a("8.8.8.8")).unwrap().prefix, p("0.0.0.0/0"));
         assert_eq!(table.len(), 4);
     }
@@ -404,7 +422,9 @@ mod tests {
     fn replacing_and_removing_routes() {
         let mut table = RoutingTable::new(2);
         table.add(Route::connected(p("10.0.0.0/24"), 0)).unwrap();
-        table.add(Route::via(p("10.1.0.0/24"), a("10.0.0.2"), 0, 5)).unwrap();
+        table
+            .add(Route::via(p("10.1.0.0/24"), a("10.0.0.2"), 0, 5))
+            .unwrap();
         assert_eq!(
             table.add(Route::connected(p("10.2.0.0/24"), 0)),
             Err(IpError::RoutingTableFull)
@@ -424,11 +444,7 @@ mod tests {
         let mut dv = DistanceVector::new(16);
         dv.add_connected(p("10.0.0.0/24"), 0).unwrap();
         let neighbor = a("10.0.0.2");
-        let changes = dv.update_from(
-            neighbor,
-            0,
-            &[(p("10.1.0.0/24"), 0), (p("10.2.0.0/24"), 3)],
-        );
+        let changes = dv.update_from(neighbor, 0, &[(p("10.1.0.0/24"), 0), (p("10.2.0.0/24"), 3)]);
         assert_eq!(changes.len(), 2);
         assert_eq!(dv.lookup(a("10.1.0.9")).unwrap().metric, 1);
         assert_eq!(dv.lookup(a("10.2.0.9")).unwrap().metric, 4);

@@ -375,7 +375,9 @@ impl Host {
     ) {
         for event in events {
             match event {
-                SocketEvent::Udp { socket, datagram, .. } if *socket == app.dhcp_socket => {
+                SocketEvent::Udp {
+                    socket, datagram, ..
+                } if *socket == app.dhcp_socket => {
                     let Ok(message) = DhcpMessage::parse(&datagram.payload) else {
                         continue;
                     };
@@ -392,9 +394,10 @@ impl Host {
                                 );
                                 match extra {
                                     Ok(extra) => merge_out(out, extra),
-                                    Err(err) => {
-                                        out.trace(TraceKind::Dhcp, format!("request send failed: {err}"))
-                                    }
+                                    Err(err) => out.trace(
+                                        TraceKind::Dhcp,
+                                        format!("request send failed: {err}"),
+                                    ),
                                 }
                                 out.trace(TraceKind::Dhcp, request.summary());
                             }
@@ -434,7 +437,9 @@ impl Host {
                         DhcpClientEvent::Ignored => {}
                     }
                 }
-                SocketEvent::Udp { socket, datagram, .. } if Some(*socket) == app.dns_socket => {
+                SocketEvent::Udp {
+                    socket, datagram, ..
+                } if Some(*socket) == app.dns_socket => {
                     match app.dns.on_response(&datagram.payload, now_us) {
                         Ok(answer) => {
                             out.trace(TraceKind::Dns, format!("{} answers", answer.records.len()));
@@ -450,105 +455,100 @@ impl Host {
                         }
                     }
                 }
-                SocketEvent::Tcp { socket, event } if Some(*socket) == app.tcp => {
-                    match event {
-                        EndpointEvent::Established { .. } => {
-                            app.phase = ClientPhase::Receiving;
-                            app.request_sent_us = Some(now_us);
-                            match app.transfer.request(DEMO_FILE) {
-                                Ok(request) => {
-                                    let extra = self.tcp_send(*socket, &request, now_us);
-                                    if let Ok((accepted, extra)) = extra {
-                                        merge_out(out, extra);
-                                        out.trace(
-                                            TraceKind::Transfer,
-                                            format!(
-                                                "GET {DEMO_FILE} ({accepted} byte request)"
-                                            ),
-                                        );
-                                    } else if let Err(err) = extra {
-                                        self.fail_client(
-                                            app,
-                                            &format!("request send failed: {err}"),
-                                            out,
-                                        );
-                                    }
-                                }
-                                Err(err) => self.fail_client(
-                                    app,
-                                    &format!("request encode failed: {err}"),
-                                    out,
-                                ),
-                            }
-                        }
-                        EndpointEvent::Data { bytes, .. } => {
-                            let state = app.transfer.state();
-                            if state == TransferState::Receiving && !bytes.is_empty() {
-                                let _ = app.transfer.on_bytes(bytes);
-                                if app.transfer.state() == TransferState::Done {
-                                    let file = app.transfer.file().unwrap_or(&[]);
-                                    let result = TransferResult {
-                                        bytes: file.len(),
-                                        checksum: fnv1a32(file),
-                                        completed_us: now_us,
-                                        duration_us: now_us
-                                            .saturating_sub(app.request_sent_us.unwrap_or(now_us)),
-                                    };
+                SocketEvent::Tcp { socket, event } if Some(*socket) == app.tcp => match event {
+                    EndpointEvent::Established { .. } => {
+                        app.phase = ClientPhase::Receiving;
+                        app.request_sent_us = Some(now_us);
+                        match app.transfer.request(DEMO_FILE) {
+                            Ok(request) => {
+                                let extra = self.tcp_send(*socket, &request, now_us);
+                                if let Ok((accepted, extra)) = extra {
+                                    merge_out(out, extra);
                                     out.trace(
                                         TraceKind::Transfer,
-                                        format!(
-                                            "verified {} bytes fnv={:08x}",
-                                            result.bytes, result.checksum
-                                        ),
+                                        format!("GET {DEMO_FILE} ({accepted} byte request)"),
                                     );
-                                    app.result = Some(result);
-                                    app.phase = ClientPhase::Closing;
-                                    match self.tcp_close(*socket, now_us) {
-                                        Ok(extra) => merge_out(out, extra),
-                                        Err(err) => out.trace(
-                                            TraceKind::Drop,
-                                            format!("close failed: {err}"),
-                                        ),
-                                    }
+                                } else if let Err(err) = extra {
+                                    self.fail_client(
+                                        app,
+                                        &format!("request send failed: {err}"),
+                                        out,
+                                    );
                                 }
                             }
+                            Err(err) => {
+                                self.fail_client(app, &format!("request encode failed: {err}"), out)
+                            }
                         }
-                        EndpointEvent::PeerClosed { .. } => {
-                            if app.transfer.state() == TransferState::Done
-                                || app.phase == ClientPhase::Closing
-                            {
+                    }
+                    EndpointEvent::Data { bytes, .. } => {
+                        let state = app.transfer.state();
+                        if state == TransferState::Receiving && !bytes.is_empty() {
+                            let _ = app.transfer.on_bytes(bytes);
+                            if app.transfer.state() == TransferState::Done {
+                                let file = app.transfer.file().unwrap_or(&[]);
+                                let result = TransferResult {
+                                    bytes: file.len(),
+                                    checksum: fnv1a32(file),
+                                    completed_us: now_us,
+                                    duration_us: now_us
+                                        .saturating_sub(app.request_sent_us.unwrap_or(now_us)),
+                                };
+                                out.trace(
+                                    TraceKind::Transfer,
+                                    format!(
+                                        "verified {} bytes fnv={:08x}",
+                                        result.bytes, result.checksum
+                                    ),
+                                );
+                                app.result = Some(result);
                                 app.phase = ClientPhase::Closing;
                                 match self.tcp_close(*socket, now_us) {
                                     Ok(extra) => merge_out(out, extra),
-                                    Err(err) => out.trace(
-                                        TraceKind::Drop,
-                                        format!("close failed: {err}"),
-                                    ),
+                                    Err(err) => {
+                                        out.trace(TraceKind::Drop, format!("close failed: {err}"))
+                                    }
                                 }
-                            } else if app.transfer.state() != TransferState::Failed {
-                                self.fail_client(app, "server closed before file completed", out);
                             }
                         }
-                        EndpointEvent::Closed { .. } => {
-                            if app.result.is_some() {
-                                app.phase = ClientPhase::Done;
-                                out.trace(
-                                    TraceKind::App,
-                                    format!("transfer complete in {} us", now_us.saturating_sub(app.started_us)),
-                                );
-                            } else {
-                                self.fail_client(app, "connection closed without verified file", out);
-                            }
-                        }
-                        EndpointEvent::Reset { .. } => {
-                            self.fail_client(app, "connection reset", out);
-                        }
-                        EndpointEvent::Error { error, .. } => {
-                            self.fail_client(app, &format!("TCP error: {error}"), out);
-                        }
-                        _ => {}
                     }
-                }
+                    EndpointEvent::PeerClosed { .. } => {
+                        if app.transfer.state() == TransferState::Done
+                            || app.phase == ClientPhase::Closing
+                        {
+                            app.phase = ClientPhase::Closing;
+                            match self.tcp_close(*socket, now_us) {
+                                Ok(extra) => merge_out(out, extra),
+                                Err(err) => {
+                                    out.trace(TraceKind::Drop, format!("close failed: {err}"))
+                                }
+                            }
+                        } else if app.transfer.state() != TransferState::Failed {
+                            self.fail_client(app, "server closed before file completed", out);
+                        }
+                    }
+                    EndpointEvent::Closed { .. } => {
+                        if app.result.is_some() {
+                            app.phase = ClientPhase::Done;
+                            out.trace(
+                                TraceKind::App,
+                                format!(
+                                    "transfer complete in {} us",
+                                    now_us.saturating_sub(app.started_us)
+                                ),
+                            );
+                        } else {
+                            self.fail_client(app, "connection closed without verified file", out);
+                        }
+                    }
+                    EndpointEvent::Reset { .. } => {
+                        self.fail_client(app, "connection reset", out);
+                    }
+                    EndpointEvent::Error { error, .. } => {
+                        self.fail_client(app, &format!("TCP error: {error}"), out);
+                    }
+                    _ => {}
+                },
                 _ => {}
             }
         }
@@ -643,42 +643,32 @@ impl Host {
                     socket,
                     src_ip,
                     datagram,
-                } if *socket == app.dns_socket => {
-                    match app.dns.handle(&datagram.payload, now_us) {
-                        Ok(response) => {
-                            app.server_queries = app.server_queries.saturating_add(1);
-                            match self.send_udp(
-                                *socket,
-                                *src_ip,
-                                datagram.src_port,
-                                &response,
-                                now_us,
-                            ) {
-                                Ok(extra) => {
-                                    merge_out(out, extra);
-                                    out.trace(
-                                        TraceKind::Dns,
-                                        format!(
-                                            "reply {} bytes to {}:{}",
-                                            response.len(),
-                                            src_ip,
-                                            datagram.src_port
-                                        ),
-                                    );
-                                }
-                                Err(err) => {
-                                    out.trace(
-                                        TraceKind::Dns,
-                                        format!("DNS reply failed: {err}"),
-                                    );
-                                }
+                } if *socket == app.dns_socket => match app.dns.handle(&datagram.payload, now_us) {
+                    Ok(response) => {
+                        app.server_queries = app.server_queries.saturating_add(1);
+                        match self.send_udp(*socket, *src_ip, datagram.src_port, &response, now_us)
+                        {
+                            Ok(extra) => {
+                                merge_out(out, extra);
+                                out.trace(
+                                    TraceKind::Dns,
+                                    format!(
+                                        "reply {} bytes to {}:{}",
+                                        response.len(),
+                                        src_ip,
+                                        datagram.src_port
+                                    ),
+                                );
+                            }
+                            Err(err) => {
+                                out.trace(TraceKind::Dns, format!("DNS reply failed: {err}"));
                             }
                         }
-                        Err(err) => {
-                            out.trace(TraceKind::Dns, format!("bad query: {err}"));
-                        }
                     }
-                }
+                    Err(err) => {
+                        out.trace(TraceKind::Dns, format!("bad query: {err}"));
+                    }
+                },
                 SocketEvent::Tcp { socket, event } => match event {
                     EndpointEvent::Established { .. } => {
                         app.conns.entry(*socket).or_insert(ServerConn {
@@ -698,7 +688,8 @@ impl Host {
                             } else {
                                 conn.request.extend_from_slice(bytes);
                                 if let Some(request_len) = request_complete(&conn.request) {
-                                    conn.response = app.transfer.handle(&conn.request[..request_len]);
+                                    conn.response =
+                                        app.transfer.handle(&conn.request[..request_len]);
                                     conn.responded = true;
                                     out.trace(
                                         TraceKind::Transfer,
@@ -778,7 +769,10 @@ impl Host {
         out: &mut HostOutput,
     ) {
         for event in events {
-            if let SocketEvent::Udp { socket, datagram, .. } = event {
+            if let SocketEvent::Udp {
+                socket, datagram, ..
+            } = event
+            {
                 if *socket != app.dhcp_socket {
                     continue;
                 }
@@ -817,52 +811,46 @@ impl Host {
         }
         let mut apps = std::mem::take(&mut self.apps);
         match &mut apps {
-            HostApps::Client(app) => {
-                match app.phase {
-                    ClientPhase::Dhcp => match app.dhcp.poll(now_us) {
-                        DhcpClientEvent::Send(message) => {
-                            if let Ok(wire) = message.encode() {
-                                if let Ok(extra) = self.send_udp_raw(
-                                    Ipv4Addr::UNSPECIFIED,
-                                    Ipv4Addr::BROADCAST,
-                                    68,
-                                    67,
-                                    &wire,
-                                    now_us,
-                                ) {
-                                    merge_out(out, extra);
-                                }
-                            }
-                        }
-                        DhcpClientEvent::Expired => {
-                            self.fail_client(app, "DHCP lease expired", out)
-                        }
-                        DhcpClientEvent::Nak => self.fail_client(app, "DHCP refused", out),
-                        _ => {}
-                    },
-                    ClientPhase::Dns => {
-                        for event in app.dns.poll(now_us) {
-                            match event {
-                                ResolverEvent::Send { wire, .. } => {
-                                    if let (Some(socket), Some(lease)) =
-                                        (app.dns_socket, app.lease)
-                                    {
-                                        if let Ok(extra) =
-                                            self.send_udp(socket, lease.dns, 53, &wire, now_us)
-                                        {
-                                            merge_out(out, extra);
-                                        }
-                                    }
-                                }
-                                ResolverEvent::Timeout { .. } => {
-                                    self.fail_client(app, "DNS resolver timed out", out)
-                                }
+            HostApps::Client(app) => match app.phase {
+                ClientPhase::Dhcp => match app.dhcp.poll(now_us) {
+                    DhcpClientEvent::Send(message) => {
+                        if let Ok(wire) = message.encode() {
+                            if let Ok(extra) = self.send_udp_raw(
+                                Ipv4Addr::UNSPECIFIED,
+                                Ipv4Addr::BROADCAST,
+                                68,
+                                67,
+                                &wire,
+                                now_us,
+                            ) {
+                                merge_out(out, extra);
                             }
                         }
                     }
+                    DhcpClientEvent::Expired => self.fail_client(app, "DHCP lease expired", out),
+                    DhcpClientEvent::Nak => self.fail_client(app, "DHCP refused", out),
                     _ => {}
+                },
+                ClientPhase::Dns => {
+                    for event in app.dns.poll(now_us) {
+                        match event {
+                            ResolverEvent::Send { wire, .. } => {
+                                if let (Some(socket), Some(lease)) = (app.dns_socket, app.lease) {
+                                    if let Ok(extra) =
+                                        self.send_udp(socket, lease.dns, 53, &wire, now_us)
+                                    {
+                                        merge_out(out, extra);
+                                    }
+                                }
+                            }
+                            ResolverEvent::Timeout { .. } => {
+                                self.fail_client(app, "DNS resolver timed out", out)
+                            }
+                        }
+                    }
                 }
-            }
+                _ => {}
+            },
             HostApps::Server(app) => {
                 let ids: Vec<SocketId> = app.conns.keys().copied().collect();
                 for socket in ids {
@@ -920,4 +908,3 @@ fn request_complete(buffer: &[u8]) -> Option<usize> {
         None
     }
 }
-

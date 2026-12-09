@@ -83,7 +83,10 @@ fn valid_frame() -> Vec<u8> {
         stack_ip::Protocol::Tcp,
     );
     header.identification = 7;
-    let packet = stack_ip::Ipv4Packet::new(header, tcp).unwrap().encode().unwrap();
+    let packet = stack_ip::Ipv4Packet::new(header, tcp)
+        .unwrap()
+        .encode()
+        .unwrap();
     let frame = EthernetFrame::ipv4(
         stack_link::MacAddr([2, 0, 0, 0, 0, 2]),
         stack_link::MacAddr([2, 0, 0, 0, 0, 1]),
@@ -108,13 +111,16 @@ fn main() {
     let frame = valid_frame();
     let ip = Ipv4Packet::parse(&frame[14..frame.len() - 4], true).unwrap();
     let ip_bytes = ip.encode().unwrap();
-    let mut tcp_segment = TcpSegment::new(50000, 443, 0x1122_3344, 0x5566_7788, TcpFlags::ACK, 65535);
+    let mut tcp_segment =
+        TcpSegment::new(50000, 443, 0x1122_3344, 0x5566_7788, TcpFlags::ACK, 65535);
     tcp_segment.payload = vec![0x5a; 1200];
     let tcp_bytes = tcp_segment
         .encode(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 2))
         .unwrap();
     let mut udp = UdpDatagram::new(53000, 53, vec![0x42; 512]).unwrap();
-    let udp_bytes = udp.encode(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 2)).unwrap();
+    let udp_bytes = udp
+        .encode(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 2))
+        .unwrap();
     let dns = DnsMessage::query(7, DnsName::parse("files.stack.local").unwrap(), DnsType::A)
         .encode()
         .unwrap();

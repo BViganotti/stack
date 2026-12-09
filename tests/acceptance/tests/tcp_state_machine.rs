@@ -9,11 +9,7 @@ use stack_tcp::endpoint::TcpEndpoint;
 use stack_tcp::TcpState;
 use std::collections::BTreeSet;
 
-fn observe(
-    client: &TcpEndpoint,
-    server: &TcpEndpoint,
-    seen: &mut BTreeSet<&'static str>,
-) {
+fn observe(client: &TcpEndpoint, server: &TcpEndpoint, seen: &mut BTreeSet<&'static str>) {
     for id in client.ids() {
         if let Some(snapshot) = client.snapshot(id) {
             seen.insert(snapshot.state.name());
@@ -66,7 +62,9 @@ fn hundred_handshake_and_teardown_cases() {
         seen.insert("ESTABLISHED");
 
         // Move a small payload in every case.
-        let payload: Vec<u8> = (0..(128 + case % 512)).map(|i| (i as u8) ^ case as u8).collect();
+        let payload: Vec<u8> = (0..(128 + case % 512))
+            .map(|i| (i as u8) ^ case as u8)
+            .collect();
         let (accepted, events) = client.send(client_id, &payload, now).unwrap();
         assert_eq!(accepted, payload.len(), "case {case}");
         network.schedule_events(events, true, now);
@@ -135,11 +133,16 @@ fn hundred_handshake_and_teardown_cases() {
             &mut seen,
             end,
             |c, s| {
-                c.snapshot(client_id).is_some_and(|x| x.state == TcpState::Closed)
-                    && s.snapshot(server_id).is_some_and(|x| x.state == TcpState::Closed)
+                c.snapshot(client_id)
+                    .is_some_and(|x| x.state == TcpState::Closed)
+                    && s.snapshot(server_id)
+                        .is_some_and(|x| x.state == TcpState::Closed)
             },
         );
-        assert!(closed, "case {case}: teardown did not finish; states {seen:?}");
+        assert!(
+            closed,
+            "case {case}: teardown did not finish; states {seen:?}"
+        );
 
         assert!(seen.contains("FIN-WAIT-1"), "case {case}: {seen:?}");
         assert!(seen.contains("CLOSE-WAIT"), "case {case}: {seen:?}");

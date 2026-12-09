@@ -65,7 +65,9 @@ impl CongestionConfig {
 
     fn sanitized(mut self) -> Self {
         self.mss = self.mss.clamp(536, 65_495);
-        self.initial_window = self.initial_window.clamp(self.mss, self.mss.saturating_mul(64));
+        self.initial_window = self
+            .initial_window
+            .clamp(self.mss, self.mss.saturating_mul(64));
         self.initial_ssthresh = self
             .initial_ssthresh
             .clamp(2 * self.mss, self.max_cwnd.max(2 * self.mss));
@@ -188,10 +190,7 @@ impl CongestionController {
                 }
             }
             CongestionState::SlowStart => {
-                self.cwnd = self
-                    .cwnd
-                    .saturating_add(acked_data)
-                    .min(self.max_cwnd);
+                self.cwnd = self.cwnd.saturating_add(acked_data).min(self.max_cwnd);
                 if self.cwnd >= self.ssthresh {
                     self.state = CongestionState::CongestionAvoidance;
                     self.ca_accumulator = 0;

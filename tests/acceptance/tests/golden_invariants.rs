@@ -58,7 +58,10 @@ fn checksum_matches_slow_reference_for_random_lengths() {
 fn known_crc_and_checksum_vectors() {
     assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
     assert_eq!(crc32(b""), 0);
-    assert_eq!(internet_checksum(&[0x00, 0x01, 0xf2, 0x03, 0xf4, 0xf5, 0xf6, 0xf7]), 0x220d);
+    assert_eq!(
+        internet_checksum(&[0x00, 0x01, 0xf2, 0x03, 0xf4, 0xf5, 0xf6, 0xf7]),
+        0x220d
+    );
     assert_eq!(internet_checksum(&[]), 0xffff);
 }
 
@@ -118,7 +121,10 @@ fn tcp_and_udp_checksums_match_independent_pseudo_header() {
     zeroed[16] = 0;
     zeroed[17] = 0;
     pseudo.extend_from_slice(&zeroed);
-    assert_eq!(u16::from_be_bytes([wire[16], wire[17]]), slow_checksum(&pseudo));
+    assert_eq!(
+        u16::from_be_bytes([wire[16], wire[17]]),
+        slow_checksum(&pseudo)
+    );
     assert!(verify_transport(src.0, dst.0, 6, &wire));
     assert!(TcpSegment::parse(&wire, src, dst, true).is_ok());
 
@@ -133,7 +139,10 @@ fn tcp_and_udp_checksums_match_independent_pseudo_header() {
     zeroed[6] = 0;
     zeroed[7] = 0;
     pseudo.extend_from_slice(&zeroed);
-    assert_eq!(u16::from_be_bytes([wire[6], wire[7]]), slow_checksum(&pseudo));
+    assert_eq!(
+        u16::from_be_bytes([wire[6], wire[7]]),
+        slow_checksum(&pseudo)
+    );
     assert!(stack_app::UdpDatagram::parse(&wire, src, dst, true).is_ok());
 }
 
@@ -155,8 +164,8 @@ fn dns_query_wire_is_golden() {
     assert_eq!(
         &wire[12..],
         &[
-            5, b'f', b'i', b'l', b'e', b's', 5, b's', b't', b'a', b'c', b'k', 5, b'l', b'o',
-            b'c', b'a', b'l', 0, 0, 1, 0, 1
+            5, b'f', b'i', b'l', b'e', b's', 5, b's', b't', b'a', b'c', b'k', 5, b'l', b'o', b'c',
+            b'a', b'l', 0, 0, 1, 0, 1
         ]
     );
     assert_eq!(stack_app::dns::DnsMessage::parse(&wire).unwrap(), query);
@@ -175,17 +184,32 @@ fn ethernet_fcs_and_routing_invariants() {
     for bit in [0usize, 7, 13, 14, wire.len() - 1] {
         let mut corrupt = wire.clone();
         corrupt[bit] ^= 0x10;
-        assert!(EthernetFrame::decode_with_fcs(&corrupt).is_err(), "bit {bit}");
+        assert!(
+            EthernetFrame::decode_with_fcs(&corrupt).is_err(),
+            "bit {bit}"
+        );
     }
 
     let mut table = stack_ip::route::RoutingTable::default();
     let prefix24 = "10.0.0.0/24".parse().unwrap();
     let prefix16 = "10.0.0.0/16".parse().unwrap();
     let host = "10.0.0.7/32".parse().unwrap();
-    table.add(stack_ip::route::Route::connected(prefix16, 0)).unwrap();
-    table.add(stack_ip::route::Route::connected(prefix24, 1)).unwrap();
-    table.add(stack_ip::route::Route::connected(host, 2)).unwrap();
-    assert_eq!(table.lookup("10.0.0.7".parse().unwrap()).unwrap().interface, 2);
-    assert_eq!(table.lookup("10.0.1.1".parse().unwrap()).unwrap().interface, 0);
+    table
+        .add(stack_ip::route::Route::connected(prefix16, 0))
+        .unwrap();
+    table
+        .add(stack_ip::route::Route::connected(prefix24, 1))
+        .unwrap();
+    table
+        .add(stack_ip::route::Route::connected(host, 2))
+        .unwrap();
+    assert_eq!(
+        table.lookup("10.0.0.7".parse().unwrap()).unwrap().interface,
+        2
+    );
+    assert_eq!(
+        table.lookup("10.0.1.1".parse().unwrap()).unwrap().interface,
+        0
+    );
     assert!(table.lookup("11.0.0.1".parse().unwrap()).is_none());
 }

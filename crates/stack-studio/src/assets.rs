@@ -48,8 +48,14 @@ mod tests {
         let index = get("/").unwrap();
         assert!(index.mime.starts_with("text/html"));
         assert!(index.bytes.len() > 100);
-        assert!(get("/assets/style.css").unwrap().mime.starts_with("text/css"));
-        assert!(get("/assets/app.js").unwrap().mime.starts_with("text/javascript"));
+        assert!(get("/assets/style.css")
+            .unwrap()
+            .mime
+            .starts_with("text/css"));
+        assert!(get("/assets/app.js")
+            .unwrap()
+            .mime
+            .starts_with("text/javascript"));
         assert!(get("/etc/passwd").is_none());
         assert!(get("/../Cargo.toml").is_none());
     }

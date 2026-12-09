@@ -93,15 +93,24 @@ fn thousand_malformed_inputs_never_panic() {
             }
         }
         let outcome = catch_unwind(AssertUnwindSafe(|| exercise(&bytes)));
-        assert!(outcome.is_ok(), "parser panicked on case {case} ({} bytes)", bytes.len());
+        assert!(
+            outcome.is_ok(),
+            "parser panicked on case {case} ({} bytes)",
+            bytes.len()
+        );
         // Count clearly invalid short inputs as clean failures.
         if bytes.len() < 14 {
             errors += 1;
         }
     }
-    assert!(errors > 0, "the sweep should include clean short-input failures");
+    assert!(
+        errors > 0,
+        "the sweep should include clean short-input failures"
+    );
     // A second sweep with deliberately short and oversized shapes.
-    for size in [0usize, 1, 7, 13, 14, 19, 20, 27, 39, 40, 59, 60, 239, 240, 1500, 65536] {
+    for size in [
+        0usize, 1, 7, 13, 14, 19, 20, 27, 39, 40, 59, 60, 239, 240, 1500, 65536,
+    ] {
         let bytes = vec![0xa5; size];
         let outcome = catch_unwind(AssertUnwindSafe(|| exercise(&bytes)));
         assert!(outcome.is_ok(), "parser panicked on fixed size {size}");

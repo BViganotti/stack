@@ -57,10 +57,7 @@ impl Token {
 
     /// Cookie header value.
     pub fn cookie_header(&self) -> String {
-        format!(
-            "stack_token={}; Path=/; HttpOnly; SameSite=Strict",
-            self.0
-        )
+        format!("stack_token={}; Path=/; HttpOnly; SameSite=Strict", self.0)
     }
 }
 
@@ -122,7 +119,14 @@ mod tests {
         assert!(token.as_str().bytes().all(|b| b.is_ascii_hexdigit()));
         assert!(token.verify(token.as_str()));
         let mut wrong = token.as_str().to_string();
-        wrong.replace_range(..1, if token.as_str().starts_with('0') { "1" } else { "0" });
+        wrong.replace_range(
+            ..1,
+            if token.as_str().starts_with('0') {
+                "1"
+            } else {
+                "0"
+            },
+        );
         assert!(!token.verify(&wrong));
         assert!(!token.verify(""));
         assert!(!token.verify(&"0".repeat(TOKEN_HEX_LEN + 1)));
@@ -137,15 +141,15 @@ mod tests {
 
     #[test]
     fn cookie_parsing() {
-        assert_eq!(
-            token_from_cookie("a=1; stack_token=abc; b=2"),
-            Some("abc")
-        );
+        assert_eq!(token_from_cookie("a=1; stack_token=abc; b=2"), Some("abc"));
         assert_eq!(token_from_cookie("a=1"), None);
         assert_eq!(token_from_cookie("stack_token="), Some(""));
         assert_eq!(
             Token::from_hex("ab".repeat(16)).unwrap().cookie_header(),
-            format!("stack_token={}; Path=/; HttpOnly; SameSite=Strict", "ab".repeat(16))
+            format!(
+                "stack_token={}; Path=/; HttpOnly; SameSite=Strict",
+                "ab".repeat(16)
+            )
         );
     }
 

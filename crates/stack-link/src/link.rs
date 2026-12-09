@@ -246,7 +246,10 @@ impl MacTable {
             return false;
         }
         if self.entries.len() >= self.capacity {
-            if let Some((&victim, _)) = self.entries.iter().min_by_key(|(mac, (_, seen))| (*seen, **mac))
+            if let Some((&victim, _)) = self
+                .entries
+                .iter()
+                .min_by_key(|(mac, (_, seen))| (*seen, **mac))
             {
                 self.entries.remove(&victim);
             }
@@ -377,9 +380,15 @@ mod tests {
         let a = MacAddr::from_seed(1);
         let b = MacAddr::from_seed(2);
         let f = EthernetFrame::new(b, a, EtherType::Ipv4, vec![0; 4]).unwrap();
-        assert_eq!(bridge_decision(&mut table, &f, PortId(0), 3, 1), vec![PortId(1), PortId(2)]);
+        assert_eq!(
+            bridge_decision(&mut table, &f, PortId(0), 3, 1),
+            vec![PortId(1), PortId(2)]
+        );
         table.learn(b, PortId(2), 5);
-        assert_eq!(bridge_decision(&mut table, &f, PortId(0), 3, 6), vec![PortId(2)]);
+        assert_eq!(
+            bridge_decision(&mut table, &f, PortId(0), 3, 6),
+            vec![PortId(2)]
+        );
         assert!(bridge_decision(&mut table, &f, PortId(2), 3, 7).is_empty());
     }
 
@@ -397,7 +406,14 @@ mod tests {
         assert_eq!(cfg.queue_frames, 1);
         let clean = LinkConfig::default();
         assert!(clean.serialization_us(1500) > 0);
-        assert_eq!(LinkConfig { bandwidth_bps: 0, ..clean }.serialization_us(1500), 0);
+        assert_eq!(
+            LinkConfig {
+                bandwidth_bps: 0,
+                ..clean
+            }
+            .serialization_us(1500),
+            0
+        );
     }
 
     #[test]

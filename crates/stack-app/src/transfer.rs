@@ -501,6 +501,9 @@ mod tests {
         let mut c2 = FileCatalog::new(4, 2048);
         c2.add_generated("big.bin", 1000).unwrap();
         assert_eq!(first, c2.get("big.bin").unwrap());
-        assert_eq!(c.add("x", vec![0; 2000]).unwrap_err(), AppError::CapacityExceeded);
+        assert_eq!(
+            c.add("x", vec![0; 2000]).unwrap_err(),
+            AppError::CapacityExceeded
+        );
     }
 }

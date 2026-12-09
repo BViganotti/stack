@@ -141,7 +141,8 @@ impl Metrics {
         if self.frames_sent == 0 {
             0
         } else {
-            ((self.frames_dropped.saturating_mul(1_000_000)) / self.frames_sent).min(1_000_000) as u32
+            ((self.frames_dropped.saturating_mul(1_000_000)) / self.frames_sent).min(1_000_000)
+                as u32
         }
     }
 

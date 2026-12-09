@@ -42,9 +42,7 @@ impl ReassemblyConfig {
     pub fn sanitized(mut self) -> Self {
         self.max_datagrams = self.max_datagrams.clamp(1, 4096);
         self.max_bytes_per_datagram = self.max_bytes_per_datagram.clamp(8, 65_535);
-        self.max_total_bytes = self
-            .max_total_bytes
-            .clamp(8, 64 * 1024 * 1024);
+        self.max_total_bytes = self.max_total_bytes.clamp(8, 64 * 1024 * 1024);
         self.timeout_us = self.timeout_us.max(1);
         self
     }
@@ -196,8 +194,7 @@ impl Reassembler {
             if self.slots.len() >= self.config.max_datagrams {
                 return Err(IpError::CapacityExceeded);
             }
-            self.slots
-                .insert(key, Slot::new(header.clone(), now_us));
+            self.slots.insert(key, Slot::new(header.clone(), now_us));
         }
         let slot = self.slots.get_mut(&key).ok_or(IpError::BadFragment)?;
 

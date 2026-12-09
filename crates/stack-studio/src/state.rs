@@ -115,16 +115,14 @@ impl StudioState {
 
     /// Partitions/restores a link.
     pub fn set_link_up(&mut self, link: u32, up: bool) -> stack_sim::SimResult<()> {
-        self.sim
-            .set_link_up(stack_sim::LinkId(link), up)?;
+        self.sim.set_link_up(stack_sim::LinkId(link), up)?;
         self.version = self.version.wrapping_add(1);
         Ok(())
     }
 
     /// Sets link loss in parts per million.
     pub fn set_link_loss(&mut self, link: u32, ppm: u32) -> stack_sim::SimResult<()> {
-        self.sim
-            .set_link_loss_ppm(stack_sim::LinkId(link), ppm)?;
+        self.sim.set_link_loss_ppm(stack_sim::LinkId(link), ppm)?;
         self.version = self.version.wrapping_add(1);
         Ok(())
     }
@@ -286,7 +284,15 @@ impl StudioState {
                 ("x", Value::from(x)),
                 ("y", Value::from(y)),
                 ("interfaces", Value::Array(interfaces)),
-                ("apps", Value::Object(app_object.into_iter().map(|(k, v)| (k.to_string(), v)).collect())),
+                (
+                    "apps",
+                    Value::Object(
+                        app_object
+                            .into_iter()
+                            .map(|(k, v)| (k.to_string(), v))
+                            .collect(),
+                    ),
+                ),
                 ("forwarded", Value::from(host.forwarded())),
                 ("delivered", Value::from(host.delivered())),
                 ("dropped_no_route", Value::from(host.dropped_no_route())),
@@ -397,27 +403,15 @@ impl StudioState {
                         ("protocol", Value::String(packet.protocol.clone())),
                         (
                             "src_port",
-                            packet
-                                .src_port
-                                .map(Value::from)
-                                .unwrap_or(Value::Null),
+                            packet.src_port.map(Value::from).unwrap_or(Value::Null),
                         ),
                         (
                             "dst_port",
-                            packet
-                                .dst_port
-                                .map(Value::from)
-                                .unwrap_or(Value::Null),
+                            packet.dst_port.map(Value::from).unwrap_or(Value::Null),
                         ),
                         ("flags", Value::String(packet.flags.clone())),
-                        (
-                            "seq",
-                            packet.seq.map(Value::from).unwrap_or(Value::Null),
-                        ),
-                        (
-                            "ack",
-                            packet.ack.map(Value::from).unwrap_or(Value::Null),
-                        ),
+                        ("seq", packet.seq.map(Value::from).unwrap_or(Value::Null)),
+                        ("ack", packet.ack.map(Value::from).unwrap_or(Value::Null)),
                         ("payload_len", Value::from(packet.payload_len)),
                         ("preview_hex", Value::String(packet.preview_hex.clone())),
                         ("summary", Value::String(packet.summary())),
@@ -493,9 +487,18 @@ impl StudioState {
                     ("drop_ppm", Value::from(metrics.drop_ppm())),
                     ("tcp_connections", Value::from(metrics.tcp_connections)),
                     ("tcp_bytes_sent", Value::from(metrics.tcp_bytes_sent)),
-                    ("tcp_bytes_received", Value::from(metrics.tcp_bytes_received)),
-                    ("tcp_retransmissions", Value::from(metrics.tcp_retransmissions)),
-                    ("tcp_fast_retransmits", Value::from(metrics.tcp_fast_retransmits)),
+                    (
+                        "tcp_bytes_received",
+                        Value::from(metrics.tcp_bytes_received),
+                    ),
+                    (
+                        "tcp_retransmissions",
+                        Value::from(metrics.tcp_retransmissions),
+                    ),
+                    (
+                        "tcp_fast_retransmits",
+                        Value::from(metrics.tcp_fast_retransmits),
+                    ),
                     ("tcp_timeouts", Value::from(metrics.tcp_timeouts)),
                     ("udp_delivered", Value::from(metrics.udp_delivered)),
                     ("udp_dropped", Value::from(metrics.udp_dropped)),
@@ -569,8 +572,18 @@ mod tests {
             .iter()
             .find(|l| l.get("id").and_then(Value::as_u64) == Some(1))
             .unwrap();
-        assert_eq!(link.get("config").and_then(|c| c.get("loss_ppm")).and_then(Value::as_u64), Some(1_000_000));
-        assert_eq!(link.get("config").and_then(|c| c.get("up")).and_then(Value::as_bool), Some(false));
+        assert_eq!(
+            link.get("config")
+                .and_then(|c| c.get("loss_ppm"))
+                .and_then(Value::as_u64),
+            Some(1_000_000)
+        );
+        assert_eq!(
+            link.get("config")
+                .and_then(|c| c.get("up"))
+                .and_then(Value::as_bool),
+            Some(false)
+        );
     }
 
     #[test]
@@ -580,6 +593,9 @@ mod tests {
         state.reset(99);
         assert_eq!(state.seed(), 99);
         assert!(state.version() > before);
-        assert_eq!(state.snapshot(1).get("seed").and_then(Value::as_u64), Some(99));
+        assert_eq!(
+            state.snapshot(1).get("seed").and_then(Value::as_u64),
+            Some(99)
+        );
     }
 }

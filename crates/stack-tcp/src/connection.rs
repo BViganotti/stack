@@ -321,11 +321,7 @@ impl TcpConnection {
             peer_mss: 536,
             local_mss: u32::from(config.local_mss),
             congestion,
-            rtt: RttEstimator::new(
-                config.min_rto_us,
-                config.max_rto_us,
-                config.initial_rto_us,
-            ),
+            rtt: RttEstimator::new(config.min_rto_us, config.max_rto_us, config.initial_rto_us),
             config,
             rto_deadline: Some(now_us.saturating_add(config.initial_rto_us)),
             sample_start: Some(now_us),
@@ -392,11 +388,7 @@ impl TcpConnection {
             peer_mss,
             local_mss: u32::from(config.local_mss),
             congestion,
-            rtt: RttEstimator::new(
-                config.min_rto_us,
-                config.max_rto_us,
-                config.initial_rto_us,
-            ),
+            rtt: RttEstimator::new(config.min_rto_us, config.max_rto_us, config.initial_rto_us),
             config,
             rto_deadline: Some(now_us.saturating_add(config.initial_rto_us)),
             sample_start: Some(now_us),
@@ -862,19 +854,15 @@ impl TcpConnection {
                 for &byte in &data[..allowed] {
                     self.recv_buf.push_back(byte);
                 }
-                self.stats.bytes_received = self
-                    .stats
-                    .bytes_received
-                    .saturating_add(allowed as u64);
+                self.stats.bytes_received =
+                    self.stats.bytes_received.saturating_add(allowed as u64);
                 self.rcv_nxt = seq_add(self.rcv_nxt, allowed as u32);
                 accepted = allowed as u32;
                 out.push(TcpOutput::Data(data[..allowed].to_vec()));
                 let ready = self.ooo.advance(allowed);
                 if !ready.is_empty() {
-                    self.stats.bytes_received = self
-                        .stats
-                        .bytes_received
-                        .saturating_add(ready.len() as u64);
+                    self.stats.bytes_received =
+                        self.stats.bytes_received.saturating_add(ready.len() as u64);
                     for &byte in &ready {
                         self.recv_buf.push_back(byte);
                     }
@@ -889,8 +877,7 @@ impl TcpConnection {
                 match self.ooo.insert(offset, data) {
                     Ok(_) => {}
                     Err(_) => {
-                        self.stats.dropped_segments =
-                            self.stats.dropped_segments.saturating_add(1);
+                        self.stats.dropped_segments = self.stats.dropped_segments.saturating_add(1);
                     }
                 }
             } else {
@@ -1012,8 +999,7 @@ impl TcpConnection {
             if in_flight > self.snd_buf.len() {
                 break;
             }
-            let budget = (self.congestion.cwnd() as usize)
-                .min(self.snd_wnd as usize);
+            let budget = (self.congestion.cwnd() as usize).min(self.snd_wnd as usize);
             if in_flight >= budget {
                 break;
             }
@@ -1027,7 +1013,13 @@ impl TcpConnection {
             if chunk == 0 {
                 break;
             }
-            let payload: Vec<u8> = self.snd_buf.iter().skip(in_flight).take(chunk).copied().collect();
+            let payload: Vec<u8> = self
+                .snd_buf
+                .iter()
+                .skip(in_flight)
+                .take(chunk)
+                .copied()
+                .collect();
             let seg = TcpSegment {
                 src_port: self.local_port,
                 dst_port: self.remote_port,
@@ -1218,7 +1210,10 @@ impl TcpConnection {
         } else {
             self.rto_deadline = None;
         }
-        if self.close_requested && self.state.can_send() && self.snd_buf.is_empty() && !self.fin_sent
+        if self.close_requested
+            && self.state.can_send()
+            && self.snd_buf.is_empty()
+            && !self.fin_sent
         {
             self.send_fin(now_us, &mut out);
         }
@@ -1309,7 +1304,6 @@ fn clamp_peer_mss(peer: Option<u16>, local_mss: u16) -> u32 {
     peer.min(u32::from(local_mss).max(536)).clamp(536, 65_495)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1344,29 +1338,13 @@ mod tests {
     }
 
     fn handshake() -> (TcpConnection, TcpConnection) {
-        let (mut client, out) = TcpConnection::connect(
-            CLIENT_IP,
-            40000,
-            SERVER_IP,
-            80,
-            1000,
-            0,
-            config(),
-        )
-        .unwrap();
+        let (mut client, out) =
+            TcpConnection::connect(CLIENT_IP, 40000, SERVER_IP, 80, 1000, 0, config()).unwrap();
         let syn = segments(&out).pop().unwrap();
         assert!(syn.flags.contains(TcpFlags::SYN));
-        let (mut server, out) = TcpConnection::accept_syn(
-            SERVER_IP,
-            80,
-            CLIENT_IP,
-            40000,
-            5000,
-            &syn,
-            1_000,
-            config(),
-        )
-        .unwrap();
+        let (mut server, out) =
+            TcpConnection::accept_syn(SERVER_IP, 80, CLIENT_IP, 40000, 5000, &syn, 1_000, config())
+                .unwrap();
         let synack = segments(&out).pop().unwrap();
         assert!(synack.flags.contains(TcpFlags::SYN));
         assert!(synack.flags.contains(TcpFlags::ACK));
@@ -1398,7 +1376,9 @@ mod tests {
         let data = segments(&out).pop().unwrap();
         assert_eq!(data.payload, b"hello stack");
         let out = server.on_segment(&data, 5_000);
-        assert!(out.iter().any(|o| matches!(o, TcpOutput::Data(d) if d == b"hello stack")));
+        assert!(out
+            .iter()
+            .any(|o| matches!(o, TcpOutput::Data(d) if d == b"hello stack")));
         assert_eq!(server.read(100), b"hello stack");
         let ack = segments(&out).pop().unwrap();
         let out = client.on_segment(&ack, 6_000);
@@ -1444,7 +1424,9 @@ mod tests {
         assert_eq!(retrans[0].payload, data.payload);
         assert!(client.stats().retransmissions >= 1);
         let out = server.on_segment(&retrans[0], 201_000);
-        assert!(out.iter().any(|o| matches!(o, TcpOutput::Data(d) if d == b"lost-then-found")));
+        assert!(out
+            .iter()
+            .any(|o| matches!(o, TcpOutput::Data(d) if d == b"lost-then-found")));
     }
 
     #[test]

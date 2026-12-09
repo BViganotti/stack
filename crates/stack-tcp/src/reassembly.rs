@@ -84,7 +84,9 @@ impl OooBuffer {
         }
         // Adjacent pieces are fine; only overlapping ranges conflict.
         if let Some((&prev_off, prev)) = self.pieces.range(..offset).next_back() {
-            if usize::try_from(prev_off).unwrap_or(usize::MAX) + prev.len() > usize::try_from(offset).unwrap_or(0) {
+            if usize::try_from(prev_off).unwrap_or(usize::MAX) + prev.len()
+                > usize::try_from(offset).unwrap_or(0)
+            {
                 self.rejected = self.rejected.saturating_add(1);
                 return Err(TcpError::OverlapConflict);
             }

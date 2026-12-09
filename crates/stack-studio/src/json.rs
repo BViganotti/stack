@@ -351,7 +351,10 @@ mod tests {
             .with("arr", Value::array(vec![Value::Bool(true)]));
         assert_eq!(value.get("x").and_then(Value::as_i64), Some(7));
         assert_eq!(value.get("x").and_then(Value::as_u64), Some(7));
-        assert_eq!(value.get("arr").and_then(Value::as_array).map(|a| a.len()), Some(1));
+        assert_eq!(
+            value.get("arr").and_then(Value::as_array).map(|a| a.len()),
+            Some(1)
+        );
         assert_eq!(Value::Int(-1).as_u64(), None);
         assert_eq!(Value::Int(3).as_str(), None);
     }
@@ -667,8 +670,8 @@ impl<'a> Parser<'a> {
                 return Err(JsonError::BadNumber);
             }
         }
-        let text = std::str::from_utf8(&self.bytes[start..self.pos])
-            .map_err(|_| JsonError::BadNumber)?;
+        let text =
+            std::str::from_utf8(&self.bytes[start..self.pos]).map_err(|_| JsonError::BadNumber)?;
         if !float {
             if let Ok(value) = text.parse::<i64>() {
                 return Ok(Value::Int(value));
@@ -715,7 +718,10 @@ mod parser_tests {
 
     #[test]
     fn escapes_and_unicode() {
-        assert_eq!(parse(r#""a\nb\t\u0041""#).unwrap(), Value::string("a\nb\tA"));
+        assert_eq!(
+            parse(r#""a\nb\t\u0041""#).unwrap(),
+            Value::string("a\nb\tA")
+        );
         assert_eq!(parse(r#""\ud83d\ude00""#).unwrap(), Value::string("😀"));
         assert_eq!(parse(r#""é""#).unwrap(), Value::string("é"));
         assert_eq!(parse(r#""\/""#).unwrap(), Value::string("/"));
@@ -734,8 +740,21 @@ mod parser_tests {
     #[test]
     fn rejects_malformed_documents() {
         for bad in [
-            "", "{", "[1,", "{\"a\":}", "tru", "01", "1.", "1e", "\"",
-            "\"\\x\"", "\"\u{1}\"", "[1]x", "{\"a\" 1}", "nan", "+1",
+            "",
+            "{",
+            "[1,",
+            "{\"a\":}",
+            "tru",
+            "01",
+            "1.",
+            "1e",
+            "\"",
+            "\"\\x\"",
+            "\"\u{1}\"",
+            "[1]x",
+            "{\"a\" 1}",
+            "nan",
+            "+1",
         ] {
             assert!(parse(bad).is_err(), "{bad:?}");
         }
@@ -750,7 +769,10 @@ mod parser_tests {
         assert_eq!(parse(&deep), Err(JsonError::TooDeep));
         let big = format!("[{}]", "1,".repeat(1100) + "1");
         assert_eq!(parse(&big), Err(JsonError::TooManyItems));
-        assert_eq!(parse(&" ".repeat(MAX_JSON_INPUT + 1)), Err(JsonError::TooLarge));
+        assert_eq!(
+            parse(&" ".repeat(MAX_JSON_INPUT + 1)),
+            Err(JsonError::TooLarge)
+        );
     }
 
     #[test]

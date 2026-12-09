@@ -271,7 +271,13 @@ impl ArpCache {
     /// Inserts a binding, replacing an existing one. When full, the entry
     /// closest to expiry is evicted; ties break on address order. Returns the
     /// evicted address, if any.
-    pub fn insert(&mut self, ip: ArpIpv4, mac: MacAddr, now_us: u64, ttl_us: u64) -> Option<ArpIpv4> {
+    pub fn insert(
+        &mut self,
+        ip: ArpIpv4,
+        mac: MacAddr,
+        now_us: u64,
+        ttl_us: u64,
+    ) -> Option<ArpIpv4> {
         if let Some(existing) = self.entries.get_mut(&ip) {
             *existing = ArpEntry {
                 mac,
@@ -416,8 +422,19 @@ mod tests {
 
     #[test]
     fn address_parsing_is_strict() {
-        assert_eq!("10.1.2.3".parse::<ArpIpv4>().unwrap().octets(), [10, 1, 2, 3]);
-        for bad in ["", "1.2.3", "1.2.3.4.5", "1.2.3.256", "1.2..3", "a.b.c.d", " 1.2.3.4"] {
+        assert_eq!(
+            "10.1.2.3".parse::<ArpIpv4>().unwrap().octets(),
+            [10, 1, 2, 3]
+        );
+        for bad in [
+            "",
+            "1.2.3",
+            "1.2.3.4.5",
+            "1.2.3.256",
+            "1.2..3",
+            "a.b.c.d",
+            " 1.2.3.4",
+        ] {
             assert!(bad.parse::<ArpIpv4>().is_err(), "{bad:?}");
         }
     }

@@ -4,7 +4,9 @@
 use stack_studio::server::{self, ServerConfig};
 
 fn env_u64(name: &str) -> Option<u64> {
-    std::env::var(name).ok().and_then(|value| value.parse().ok())
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.parse().ok())
 }
 
 fn main() -> std::process::ExitCode {

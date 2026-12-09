@@ -437,11 +437,16 @@ impl DnsMessage {
             .unwrap_or_else(|| "(no question)".to_string());
         format!(
             "{} id={} answers={} rcode={}",
-            if self.flags.response { "response" } else { "query" },
+            if self.flags.response {
+                "response"
+            } else {
+                "query"
+            },
             self.id,
             self.answers.len(),
             self.flags.rcode
-        ) + " " + &q
+        ) + " "
+            + &q
     }
 
     /// Parses a DNS message from the wire.
@@ -622,9 +627,7 @@ fn parse_name(data: &[u8], start: usize) -> AppResult<(DnsName, usize)> {
             .to_ascii_lowercase();
         labels.push(label);
         pos += 1 + len;
-        total = total
-            .checked_add(1 + len)
-            .ok_or(AppError::BadName)?;
+        total = total.checked_add(1 + len).ok_or(AppError::BadName)?;
         if total > 253 {
             return Err(AppError::BadName);
         }
@@ -652,7 +655,12 @@ fn parse_record(data: &[u8], pos: usize) -> AppResult<(DnsRecord, usize)> {
             if rdlen != 4 {
                 return Err(AppError::BadRecord);
             }
-            DnsRData::A(Ipv4Addr([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]))
+            DnsRData::A(Ipv4Addr([
+                data[pos],
+                data[pos + 1],
+                data[pos + 2],
+                data[pos + 3],
+            ]))
         }
         DnsType::Aaaa => {
             if rdlen != 16 {
@@ -775,7 +783,13 @@ fn write_record(out: &mut Vec<u8>, record: &DnsRecord) -> AppResult<()> {
         (DnsType::Ns, DnsRData::Name(name))
         | (DnsType::Cname, DnsRData::Name(name))
         | (DnsType::Ptr, DnsRData::Name(name)) => write_name(out, name)?,
-        (DnsType::Mx, DnsRData::Mx { preference, exchange }) => {
+        (
+            DnsType::Mx,
+            DnsRData::Mx {
+                preference,
+                exchange,
+            },
+        ) => {
             out.extend_from_slice(&preference.to_be_bytes());
             write_name(out, exchange)?;
         }
@@ -916,7 +930,10 @@ impl DnsZone {
                 .filter(|r| r.name == current && r.rtype == question.qtype)
                 .collect();
             if !matching.is_empty() {
-                for record in matching.into_iter().take(max_answers - answers.len().min(max_answers)) {
+                for record in matching
+                    .into_iter()
+                    .take(max_answers - answers.len().min(max_answers))
+                {
                     answers.push(record.clone());
                 }
                 break;
@@ -1064,12 +1081,7 @@ impl DnsResolver {
     }
 
     /// Starts a query. A cached non-expired answer is returned immediately.
-    pub fn query(
-        &mut self,
-        name: &str,
-        qtype: DnsType,
-        now_us: u64,
-    ) -> AppResult<QueryStart> {
+    pub fn query(&mut self, name: &str, qtype: DnsType, now_us: u64) -> AppResult<QueryStart> {
         let name = DnsName::parse(name)?;
         if let Some(entry) = self.cache.get(&(name.clone(), qtype)) {
             if entry.expires_us > now_us {
@@ -1123,7 +1135,9 @@ impl DnsResolver {
             .unwrap_or(0)
             .min(86_400);
         if self.cache.len() >= self.max_cache
-            && !self.cache.contains_key(&(pending.name.clone(), pending.qtype))
+            && !self
+                .cache
+                .contains_key(&(pending.name.clone(), pending.qtype))
         {
             if let Some(key) = self.cache.keys().next().cloned() {
                 self.cache.remove(&key);
@@ -1243,10 +1257,7 @@ mod tests {
         let response = DnsMessage::parse(&server.handle(&q.encode().unwrap(), 0).unwrap()).unwrap();
         assert_eq!(response.flags.rcode, 0);
         assert_eq!(response.answers.len(), 2);
-        assert_eq!(
-            response.answers[0].data_string(),
-            "10.0.0.10"
-        );
+        assert_eq!(response.answers[0].data_string(), "10.0.0.10");
         let q = DnsMessage::query(2, name("www.stack.local"), DnsType::A);
         let response = DnsMessage::parse(&server.handle(&q.encode().unwrap(), 0).unwrap()).unwrap();
         // CNAME followed by the target A records.
@@ -1321,7 +1332,9 @@ mod tests {
 
     #[test]
     fn malformed_labels_and_counts_rejected() {
-        let mut wire = DnsMessage::query(1, name("a"), DnsType::A).encode().unwrap();
+        let mut wire = DnsMessage::query(1, name("a"), DnsType::A)
+            .encode()
+            .unwrap();
         wire[4..6].copy_from_slice(&200u16.to_be_bytes());
         assert_eq!(DnsMessage::parse(&wire), Err(AppError::BadDns));
         let mut wire = vec![0; 12];
@@ -1347,13 +1360,18 @@ mod tests {
         assert_eq!(answer.first_a(), Some(Ipv4Addr::new(10, 0, 0, 10)));
         assert_eq!(resolver.pending(), 0);
         assert_eq!(resolver.cache_len(), 1);
-        match resolver.query("files.stack.local", DnsType::A, 2_000).unwrap() {
+        match resolver
+            .query("files.stack.local", DnsType::A, 2_000)
+            .unwrap()
+        {
             QueryStart::Cached(a) => assert!(a.cached && a.records.len() == 2),
             _ => panic!("expected cache"),
         }
         // Expired cache causes a new query.
         assert!(matches!(
-            resolver.query("files.stack.local", DnsType::A, 62_000_000).unwrap(),
+            resolver
+                .query("files.stack.local", DnsType::A, 62_000_000)
+                .unwrap(),
             QueryStart::Sent { .. }
         ));
     }
@@ -1378,7 +1396,9 @@ mod tests {
     #[test]
     fn unknown_response_id_rejected() {
         let mut r = DnsResolver::new(5);
-        let wire = DnsMessage::query(999, name("a"), DnsType::A).encode().unwrap();
+        let wire = DnsMessage::query(999, name("a"), DnsType::A)
+            .encode()
+            .unwrap();
         assert_eq!(r.on_response(&wire, 0), Err(AppError::BadDns));
     }
 }

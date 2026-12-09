@@ -253,8 +253,9 @@ fn authorized(request: &Request, token: &Token, header_only: bool) -> bool {
 
 fn route(request: &Request, token: &Token, state: &Arc<Mutex<StudioState>>) -> Response {
     match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/") | ("GET", "/index.html") => Response::html(assets::INDEX_HTML)
-            .header("Set-Cookie", &token.cookie_header()),
+        ("GET", "/") | ("GET", "/index.html") => {
+            Response::html(assets::INDEX_HTML).header("Set-Cookie", &token.cookie_header())
+        }
         ("GET", path) if path.starts_with("/assets/") => match assets::get(path) {
             Some(asset) => {
                 let mut response = Response::new(200, asset.mime, asset.bytes.to_vec());
@@ -345,11 +346,7 @@ fn write_response(mut stream: TcpStream, response: &Response) -> std::io::Result
     stream.flush()
 }
 
-fn stream_events(
-    mut stream: TcpStream,
-    state: Arc<Mutex<StudioState>>,
-    stop: Arc<AtomicBool>,
-) {
+fn stream_events(mut stream: TcpStream, state: Arc<Mutex<StudioState>>, stop: Arc<AtomicBool>) {
     let headers = "HTTP/1.1 200 OK\r\n\
 Content-Type: text/event-stream; charset=utf-8\r\n\
 Cache-Control: no-cache, no-store\r\n\
@@ -471,13 +468,7 @@ mod tests {
         assert!(ok.contains("Content-Security-Policy"));
         assert!(ok.contains("\"scenario\":\"dhcp-dns-lossy-transfer\""));
 
-        let index = request(
-            &handle,
-            "GET",
-            &format!("/?token={token}"),
-            "",
-            "",
-        );
+        let index = request(&handle, "GET", &format!("/?token={token}"), "", "");
         assert!(index.starts_with("HTTP/1.1 200"));
         assert!(index.contains("Set-Cookie: stack_token="));
         assert!(index.contains("app.js"));
@@ -542,7 +533,10 @@ mod tests {
             )
         };
         assert!(post(r#"{"action":"speed","percent":1000}"#).contains("\"speed\":800"));
-        assert!(post(r#"{"action":"link","link":1,"up":false,"loss_ppm":123}"#).contains("\"up\":false"));
+        assert!(
+            post(r#"{"action":"link","link":1,"up":false,"loss_ppm":123}"#)
+                .contains("\"up\":false")
+        );
         assert!(post(r#"{"action":"reset","seed":77}"#).contains("\"seed\":77"));
         assert!(post(r#"{"action":"nope"}"#).starts_with("HTTP/1.1 400"));
         assert!(post("not json").starts_with("HTTP/1.1 400"));
@@ -553,9 +547,7 @@ mod tests {
         let handle = start(config()).unwrap();
         let token = handle.token.as_str().to_string();
         let mut stream = connect(&handle);
-        let raw = format!(
-            "GET /api/stream?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
-        );
+        let raw = format!("GET /api/stream?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
         stream.write_all(raw.as_bytes()).unwrap();
         let mut buffer = [0u8; 8192];
         let mut text = String::new();

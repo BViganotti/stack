@@ -6,9 +6,7 @@
 use crate::error::{AppError, AppResult};
 use crate::udp::{Port, UdpConfig, UdpDatagram, UdpEndpoint};
 use stack_ip::ipv4::Ipv4Addr;
-use stack_tcp::endpoint::{
-    ConnId, ConnectionSnapshot, EndpointConfig, EndpointEvent, TcpEndpoint,
-};
+use stack_tcp::endpoint::{ConnId, ConnectionSnapshot, EndpointConfig, EndpointEvent, TcpEndpoint};
 use stack_tcp::error::TcpError;
 use stack_tcp::segment::TcpSegment;
 use std::collections::BTreeMap;
@@ -51,8 +49,14 @@ impl SocketKind {
     /// Local endpoint.
     pub fn local(&self) -> (Ipv4Addr, Port) {
         match *self {
-            Self::Udp { local_ip, local_port }
-            | Self::TcpListener { local_ip, local_port }
+            Self::Udp {
+                local_ip,
+                local_port,
+            }
+            | Self::TcpListener {
+                local_ip,
+                local_port,
+            }
             | Self::Tcp {
                 local_ip,
                 local_port,
@@ -246,9 +250,7 @@ impl SocketSet {
 
     /// Creates a TCP listener.
     pub fn tcp_listen(&mut self, local_ip: Ipv4Addr, port: Port) -> AppResult<SocketId> {
-        self.tcp
-            .listen(local_ip, port)
-            .map_err(map_tcp_error)?;
+        self.tcp.listen(local_ip, port).map_err(map_tcp_error)?;
         Ok(self.alloc(
             SocketKind::TcpListener {
                 local_ip,
@@ -526,7 +528,10 @@ mod tests {
     fn udp_socket_flow() {
         let mut s = set(1);
         let id = s.udp_open(Ipv4Addr::new(10, 0, 0, 1), 5000).unwrap();
-        assert_eq!(s.kind(id).unwrap().local(), (Ipv4Addr::new(10, 0, 0, 1), 5000));
+        assert_eq!(
+            s.kind(id).unwrap().local(),
+            (Ipv4Addr::new(10, 0, 0, 1), 5000)
+        );
         let send = s
             .udp_send(id, Ipv4Addr::new(10, 0, 0, 2), 53, b"hi")
             .unwrap();

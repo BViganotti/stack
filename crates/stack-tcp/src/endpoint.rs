@@ -1,9 +1,7 @@
 //! A deterministic multi-connection TCP endpoint: listeners, connection
 //! demultiplexing, deterministic ISS/port allocation and typed events.
 
-use crate::connection::{
-    CwndSample, SendSegment, TcpConfig, TcpConnection, TcpOutput, TcpState,
-};
+use crate::connection::{CwndSample, SendSegment, TcpConfig, TcpConnection, TcpOutput, TcpState};
 use crate::error::{TcpError, TcpResult};
 use crate::segment::{Port, TcpFlags, TcpSegment};
 use stack_ip::ipv4::Ipv4Addr;
@@ -315,12 +313,7 @@ impl TcpEndpoint {
         segment: &TcpSegment,
         now_us: u64,
     ) -> Vec<EndpointEvent> {
-        let key = (
-            local_ip,
-            segment.dst_port,
-            remote_ip,
-            segment.src_port,
-        );
+        let key = (local_ip, segment.dst_port, remote_ip, segment.src_port);
         if let Some(id) = self.index.get(&key).copied() {
             let outputs = match self.connections.get_mut(&id) {
                 Some(conn) => conn.on_segment(segment, now_us),
@@ -472,7 +465,10 @@ impl TcpEndpoint {
         data: &[u8],
         now_us: u64,
     ) -> TcpResult<(usize, Vec<EndpointEvent>)> {
-        let conn = self.connections.get_mut(&id).ok_or(TcpError::ConnectionNotFound)?;
+        let conn = self
+            .connections
+            .get_mut(&id)
+            .ok_or(TcpError::ConnectionNotFound)?;
         let (accepted, outputs) = conn.send(data, now_us)?;
         Ok((accepted, self.map_outputs(id, outputs)))
     }
@@ -484,7 +480,10 @@ impl TcpEndpoint {
         max: usize,
         now_us: u64,
     ) -> TcpResult<(Vec<u8>, Vec<EndpointEvent>)> {
-        let conn = self.connections.get_mut(&id).ok_or(TcpError::ConnectionNotFound)?;
+        let conn = self
+            .connections
+            .get_mut(&id)
+            .ok_or(TcpError::ConnectionNotFound)?;
         let bytes = conn.read(max);
         let outputs = conn.poll(now_us);
         Ok((bytes, self.map_outputs(id, outputs)))
@@ -492,14 +491,20 @@ impl TcpEndpoint {
 
     /// Requests a graceful close.
     pub fn close(&mut self, id: ConnId, now_us: u64) -> TcpResult<Vec<EndpointEvent>> {
-        let conn = self.connections.get_mut(&id).ok_or(TcpError::ConnectionNotFound)?;
+        let conn = self
+            .connections
+            .get_mut(&id)
+            .ok_or(TcpError::ConnectionNotFound)?;
         let outputs = conn.close(now_us)?;
         Ok(self.map_outputs(id, outputs))
     }
 
     /// Aborts a connection.
     pub fn abort(&mut self, id: ConnId) -> TcpResult<Vec<EndpointEvent>> {
-        let conn = self.connections.get_mut(&id).ok_or(TcpError::ConnectionNotFound)?;
+        let conn = self
+            .connections
+            .get_mut(&id)
+            .ok_or(TcpError::ConnectionNotFound)?;
         let outputs = conn.abort();
         Ok(self.map_outputs(id, outputs))
     }
@@ -659,7 +664,9 @@ mod tests {
         let events = client.input(client_ip, server_ip, &synack.segment, 2_000);
         let ack = sends(&events).pop().unwrap();
         let events = server.input(server_ip, client_ip, &ack.segment, 3_000);
-        assert!(events.iter().any(|e| matches!(e, EndpointEvent::Established { .. })));
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, EndpointEvent::Established { .. })));
         let sid = server.accept().unwrap();
         (client, cid, server, sid)
     }
@@ -698,16 +705,13 @@ mod tests {
             .1;
         let syn = sends(&events).pop().unwrap();
         let mut server = TcpEndpoint::new(2, cfg());
-        let events = server.input(
-            Ipv4Addr::new(10, 0, 0, 9),
-            client_ip(),
-            &syn.segment,
-            100,
-        );
+        let events = server.input(Ipv4Addr::new(10, 0, 0, 9), client_ip(), &syn.segment, 100);
         let rst = sends(&events).pop().unwrap();
         assert!(rst.segment.flags.contains(TcpFlags::RST));
         let events = client.input(client_ip(), Ipv4Addr::new(10, 0, 0, 9), &rst.segment, 200);
-        assert!(events.iter().any(|e| matches!(e, EndpointEvent::Reset { .. })));
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, EndpointEvent::Reset { .. })));
         assert_eq!(server.refused(), 1);
     }
 
@@ -717,7 +721,12 @@ mod tests {
         server.listen(Ipv4Addr::UNSPECIFIED, 5353).unwrap();
         let mut client = TcpEndpoint::new(4, cfg());
         let (_, events) = client
-            .connect(Ipv4Addr::new(10, 1, 1, 1), Ipv4Addr::new(10, 2, 2, 2), 5353, 0)
+            .connect(
+                Ipv4Addr::new(10, 1, 1, 1),
+                Ipv4Addr::new(10, 2, 2, 2),
+                5353,
+                0,
+            )
             .unwrap();
         let syn = sends(&events).pop().unwrap();
         let events = server.input(
@@ -731,15 +740,28 @@ mod tests {
 
     #[test]
     fn endpoint_limits_and_reaping() {
-        let mut e = TcpEndpoint::new(5, EndpointConfig {
-            max_connections: 1,
-            ..cfg()
-        });
+        let mut e = TcpEndpoint::new(
+            5,
+            EndpointConfig {
+                max_connections: 1,
+                ..cfg()
+            },
+        );
         let (_id, _) = e
-            .connect(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 2), 80, 0)
+            .connect(
+                Ipv4Addr::new(10, 0, 0, 1),
+                Ipv4Addr::new(10, 0, 0, 2),
+                80,
+                0,
+            )
             .unwrap();
         assert_eq!(
-            e.connect(Ipv4Addr::new(10, 0, 0, 1), Ipv4Addr::new(10, 0, 0, 3), 80, 0),
+            e.connect(
+                Ipv4Addr::new(10, 0, 0, 1),
+                Ipv4Addr::new(10, 0, 0, 3),
+                80,
+                0
+            ),
             Err(TcpError::CapacityExceeded)
         );
         let id = e.ids().next().unwrap();

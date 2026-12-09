@@ -8,9 +8,7 @@ use crate::ids::{LinkId, NodeId};
 use crate::impairment::LinkRuntime;
 use crate::metrics::Metrics;
 use crate::prng::Rng;
-use crate::topology::{
-    InterfaceConfig, InterfaceRef, LinkSpec, NodeConfig, NodeKind, Topology,
-};
+use crate::topology::{InterfaceConfig, InterfaceRef, LinkSpec, NodeConfig, NodeKind, Topology};
 use crate::trace::{PacketDigest, TraceKind, TraceLog};
 use stack_app::dhcp::DhcpConfig;
 use stack_app::dns::{DnsName, DnsZone};
@@ -18,7 +16,7 @@ use stack_app::transfer::FileCatalog;
 use stack_ip::ipv4::{Ipv4Addr, Ipv4Prefix, Protocol};
 use stack_ip::route::Route;
 use stack_link::arp::ArpPacket;
-use stack_link::ethernet::{EthernetFrame, EtherType, MacAddr};
+use stack_link::ethernet::{EtherType, EthernetFrame, MacAddr};
 use stack_link::link::LinkConfig;
 use stack_tcp::connection::TcpConfig;
 use stack_tcp::endpoint::EndpointConfig;
@@ -292,7 +290,11 @@ impl Simulation {
             None,
             Some(link),
             TraceKind::System,
-            if up { "link restored" } else { "link partitioned" },
+            if up {
+                "link restored"
+            } else {
+                "link partitioned"
+            },
             None,
         );
         Ok(())
@@ -625,8 +627,7 @@ impl Simulation {
                 || self.metrics.transfer_bytes != bytes as u64
                 || self.metrics.transfer_checksum != Some(checksum)
             {
-                self.metrics
-                    .record_transfer(bytes, checksum, complete_us);
+                self.metrics.record_transfer(bytes, checksum, complete_us);
             }
         }
         self.metrics.end_us = self.now_us;
@@ -782,7 +783,6 @@ fn arp_operation_name(packet: &ArpPacket) -> &'static str {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -821,8 +821,16 @@ mod tests {
         assert_eq!(metrics.transfer_bytes, 24 * 1024);
         let mut catalog = FileCatalog::new(8, 128 * 1024);
         catalog.add_generated(DEMO_FILE, 24 * 1024).unwrap();
-        assert_eq!(metrics.transfer_checksum, Some(stack_app::transfer::fnv1a32(catalog.get(DEMO_FILE).unwrap())));
-        assert!(metrics.tcp_retransmissions > 0, "lossy link should retransmit");
+        assert_eq!(
+            metrics.transfer_checksum,
+            Some(stack_app::transfer::fnv1a32(
+                catalog.get(DEMO_FILE).unwrap()
+            ))
+        );
+        assert!(
+            metrics.tcp_retransmissions > 0,
+            "lossy link should retransmit"
+        );
         assert!(sim.trace().total() > 100);
         assert_eq!(sim.metrics().dhcp_acks, 1);
         assert!(sim.metrics().dns_answers >= 1);

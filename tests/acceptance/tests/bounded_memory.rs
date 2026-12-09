@@ -4,7 +4,9 @@
 mod common;
 
 use common::{handshake, pair};
-use stack_app::dhcp::{ClientMac, DhcpClient, DhcpConfig, DhcpMessage, DhcpServer, DhcpMessageType};
+use stack_app::dhcp::{
+    ClientMac, DhcpClient, DhcpConfig, DhcpMessage, DhcpMessageType, DhcpServer,
+};
 use stack_app::socket::SocketSet;
 use stack_app::udp::{UdpConfig, UdpDatagram, UdpEndpoint};
 use stack_ip::ipv4::{Ipv4Addr, Ipv4Header, Ipv4Packet, Protocol};
@@ -27,7 +29,8 @@ fn small_packet(size: usize) -> Ipv4Packet {
 #[test]
 fn frame_queues_and_mac_tables_are_hard_capped() {
     let mut queue = FrameQueue::new(2, 256);
-    let frame = EthernetFrame::ipv4(MacAddr::BROADCAST, MacAddr::from_seed(1), vec![0; 32]).unwrap();
+    let frame =
+        EthernetFrame::ipv4(MacAddr::BROADCAST, MacAddr::from_seed(1), vec![0; 32]).unwrap();
     assert!(queue.push(frame.clone()));
     assert!(queue.push(frame.clone()));
     assert!(!queue.push(frame));
@@ -58,7 +61,10 @@ fn reassembly_and_out_of_order_buffers_are_capped() {
     other.header.identification = 2;
     let other_frags = other.fragment(48).unwrap();
     assert!(reassembler.insert(&fragments[0], 0).is_ok());
-    assert_eq!(reassembler.insert(&fragments[1], 0), Err(stack_ip::IpError::CapacityExceeded));
+    assert_eq!(
+        reassembler.insert(&fragments[1], 0),
+        Err(stack_ip::IpError::CapacityExceeded)
+    );
     assert!(reassembler.insert(&other_frags[0], 0).is_ok());
     assert_eq!(reassembler.len(), 2);
     assert_eq!(reassembler.expire(10), 2);
@@ -70,7 +76,10 @@ fn reassembly_and_out_of_order_buffers_are_capped() {
     });
     assert!(ooo.insert(4, b"abcdefgh").unwrap());
     assert!(ooo.insert(16, b"ijklmnop").unwrap());
-    assert_eq!(ooo.insert(32, b"q").unwrap_err(), stack_tcp::TcpError::CapacityExceeded);
+    assert_eq!(
+        ooo.insert(32, b"q").unwrap_err(),
+        stack_tcp::TcpError::CapacityExceeded
+    );
     assert_eq!(ooo.bytes(), 16);
     assert!(ooo.insert(8, b"overlap").is_err());
 }
@@ -134,14 +143,18 @@ fn dhcp_pool_is_bounded_and_reuses_leases() {
     assert_eq!(server.expire(60_000_000), 2);
     // A late request cannot silently allocate beyond the pool.
     let request = DhcpMessage::client(1, ClientMac([2, 0, 0, 0, 0, 9]), DhcpMessageType::Request);
-    assert_eq!(server.handle(&request, 60_000_000).unwrap().message_type(), Some(DhcpMessageType::Nak));
+    assert_eq!(
+        server.handle(&request, 60_000_000).unwrap().message_type(),
+        Some(DhcpMessageType::Nak)
+    );
 }
 
 #[test]
 fn tcp_send_buffer_and_socket_table_are_bounded() {
     let (mut client, mut server, mut network, _cid) = pair(123, 0, 0);
     let mut now = 0;
-    let (client_id, _server_id) = handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
+    let (client_id, _server_id) =
+        handshake(&mut client, &mut server, &mut network, &mut now).unwrap();
     let cap = client.config().tcp.max_send_buffer;
     let payload = vec![7u8; cap + 10_000];
     let (accepted, _events) = client.send(client_id, &payload, now).unwrap();
@@ -149,7 +162,10 @@ fn tcp_send_buffer_and_socket_table_are_bounded() {
     assert!(client.snapshot(client_id).unwrap().queued_send <= cap);
     let mut sockets = SocketSet::new(
         1,
-        UdpConfig { max_sockets: 2, ..UdpConfig::default() },
+        UdpConfig {
+            max_sockets: 2,
+            ..UdpConfig::default()
+        },
         stack_tcp::endpoint::EndpointConfig::default(),
     );
     assert!(sockets.udp_open(Ipv4Addr::new(10, 0, 0, 1), 0).is_ok());

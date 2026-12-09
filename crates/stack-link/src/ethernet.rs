@@ -74,14 +74,7 @@ impl MacAddr {
         x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         x ^= x >> 31;
         let b = x.to_le_bytes();
-        Self([
-            (b[0] | 0x02) & 0xfe,
-            b[1],
-            b[2],
-            b[3],
-            b[4],
-            b[5],
-        ])
+        Self([(b[0] | 0x02) & 0xfe, b[1], b[2], b[3], b[4], b[5]])
     }
 }
 

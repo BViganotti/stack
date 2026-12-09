@@ -275,7 +275,10 @@ mod tests {
 
     #[test]
     fn checksum_rejects_corruption() {
-        let raw = IcmpPacket::echo_request(1, 2, b"hello").unwrap().encode().unwrap();
+        let raw = IcmpPacket::echo_request(1, 2, b"hello")
+            .unwrap()
+            .encode()
+            .unwrap();
         let mut corrupt = raw;
         corrupt[8] ^= 0x40;
         assert_eq!(IcmpPacket::parse(&corrupt, true), Err(IpError::BadChecksum));
@@ -286,7 +289,10 @@ mod tests {
     fn malformed_headers_rejected() {
         assert_eq!(IcmpPacket::parse(&[], true), Err(IpError::Truncated));
         assert_eq!(IcmpPacket::parse(&[8; 7], true), Err(IpError::Truncated));
-        let mut raw = IcmpPacket::echo_request(0, 0, &[]).unwrap().encode().unwrap();
+        let mut raw = IcmpPacket::echo_request(0, 0, &[])
+            .unwrap()
+            .encode()
+            .unwrap();
         raw[0] = types::DEST_UNREACHABLE;
         raw[1] = 99;
         raw[2..4].copy_from_slice(&[0, 0]);

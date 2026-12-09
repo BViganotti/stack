@@ -46,12 +46,7 @@ impl UdpDatagram {
 
     /// Parses a UDP datagram. When `verify` is true a non-zero checksum is
     /// validated; a zero checksum is accepted as "not computed" per RFC 768.
-    pub fn parse(
-        data: &[u8],
-        src: Ipv4Addr,
-        dst: Ipv4Addr,
-        verify: bool,
-    ) -> AppResult<Self> {
+    pub fn parse(data: &[u8], src: Ipv4Addr, dst: Ipv4Addr, verify: bool) -> AppResult<Self> {
         if data.len() < Self::HEADER_LEN {
             return Err(AppError::Truncated);
         }
@@ -96,12 +91,7 @@ impl UdpDatagram {
         out.extend_from_slice(&(length as u16).to_be_bytes());
         out.extend_from_slice(&[0, 0]);
         out.extend_from_slice(&self.payload);
-        let checksum = transport_checksum(
-            src.octets(),
-            dst.octets(),
-            Protocol::Udp.as_u8(),
-            &out,
-        );
+        let checksum = transport_checksum(src.octets(), dst.octets(), Protocol::Udp.as_u8(), &out);
         self.checksum = checksum;
         out[6..8].copy_from_slice(&checksum.to_be_bytes());
         Ok(out)
@@ -360,12 +350,24 @@ mod tests {
 
     #[test]
     fn bad_lengths_ports_and_oversize() {
-        assert_eq!(UdpDatagram::parse(&[], SRC, DST, false), Err(AppError::Truncated));
-        let mut raw = UdpDatagram::new(1, 2, b"x".to_vec()).unwrap().encode(SRC, DST).unwrap();
+        assert_eq!(
+            UdpDatagram::parse(&[], SRC, DST, false),
+            Err(AppError::Truncated)
+        );
+        let mut raw = UdpDatagram::new(1, 2, b"x".to_vec())
+            .unwrap()
+            .encode(SRC, DST)
+            .unwrap();
         raw[4..6].copy_from_slice(&4u16.to_be_bytes());
-        assert_eq!(UdpDatagram::parse(&raw, SRC, DST, false), Err(AppError::BadLength));
+        assert_eq!(
+            UdpDatagram::parse(&raw, SRC, DST, false),
+            Err(AppError::BadLength)
+        );
         raw[4..6].copy_from_slice(&100u16.to_be_bytes());
-        assert_eq!(UdpDatagram::parse(&raw, SRC, DST, false), Err(AppError::BadLength));
+        assert_eq!(
+            UdpDatagram::parse(&raw, SRC, DST, false),
+            Err(AppError::BadLength)
+        );
         assert_eq!(UdpDatagram::new(0, 1, vec![]), Err(AppError::BadPort));
         assert!(UdpDatagram::new(1, 2, vec![0; UdpDatagram::MAX_PAYLOAD + 1]).is_err());
     }
@@ -378,9 +380,21 @@ mod tests {
             ..UdpConfig::default()
         });
         let port = udp.bind(DST, 53).unwrap();
-        assert!(udp.input(DST, SRC, UdpDatagram::new(1234, port, b"a".to_vec()).unwrap()));
-        assert!(udp.input(DST, SRC, UdpDatagram::new(1234, port, b"b".to_vec()).unwrap()));
-        assert!(udp.input(DST, SRC, UdpDatagram::new(1234, port, b"c".to_vec()).unwrap()));
+        assert!(udp.input(
+            DST,
+            SRC,
+            UdpDatagram::new(1234, port, b"a".to_vec()).unwrap()
+        ));
+        assert!(udp.input(
+            DST,
+            SRC,
+            UdpDatagram::new(1234, port, b"b".to_vec()).unwrap()
+        ));
+        assert!(udp.input(
+            DST,
+            SRC,
+            UdpDatagram::new(1234, port, b"c".to_vec()).unwrap()
+        ));
         assert_eq!(udp.queued(DST, port), 2);
         assert_eq!(udp.dropped(), 1);
         assert_eq!(udp.recv(DST, port).unwrap().payload, b"a");

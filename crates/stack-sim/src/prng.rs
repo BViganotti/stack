@@ -14,7 +14,11 @@ impl Rng {
     /// Creates a generator. A zero seed is mapped to a fixed non-zero value.
     pub fn new(seed: u64) -> Self {
         Self {
-            state: if seed == 0 { 0x9e37_79b9_7f4a_7c15 } else { seed },
+            state: if seed == 0 {
+                0x9e37_79b9_7f4a_7c15
+            } else {
+                seed
+            },
             draws: 0,
         }
     }

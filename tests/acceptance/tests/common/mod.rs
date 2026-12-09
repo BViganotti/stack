@@ -3,11 +3,9 @@
 
 use stack_ip::ipv4::Ipv4Addr;
 use stack_sim::Rng;
-use stack_tcp::endpoint::{
-    ConnId, EndpointConfig, EndpointEvent, TcpEndpoint,
-};
-use stack_tcp::segment::TcpSegment;
 use stack_tcp::connection::TcpConfig;
+use stack_tcp::endpoint::{ConnId, EndpointConfig, EndpointEvent, TcpEndpoint};
+use stack_tcp::segment::TcpSegment;
 
 pub const CLIENT_IP: Ipv4Addr = Ipv4Addr::new(10, 0, 0, 1);
 pub const SERVER_IP: Ipv4Addr = Ipv4Addr::new(10, 0, 1, 10);
@@ -179,7 +177,11 @@ impl Network {
         end_us: u64,
         mut observer: impl FnMut(&TcpEndpoint, &TcpEndpoint, u64),
     ) -> bool {
-        let next = self.next_time().unwrap_or(end_us).min(*now_us + poll_interval_us).min(end_us);
+        let next = self
+            .next_time()
+            .unwrap_or(end_us)
+            .min(*now_us + poll_interval_us)
+            .min(end_us);
         *now_us = next.max(*now_us);
         self.deliver_due(client, server, *now_us);
         self.poll(client, server, *now_us);

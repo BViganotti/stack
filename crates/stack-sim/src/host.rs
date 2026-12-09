@@ -7,18 +7,18 @@
 use crate::error::{SimError, SimResult};
 use crate::ids::{LinkId, NodeId};
 use crate::topology::{InterfaceConfig, NodeConfig, NodeKind};
+use crate::trace::hex_preview;
 use stack_app::socket::{SocketEvent, SocketId, SocketSet};
 use stack_app::udp::{UdpConfig, UdpDatagram};
 use stack_ip::icmp::{types as icmp_types, IcmpPacket};
 use stack_ip::ipv4::{Ipv4Addr, Ipv4Header, Ipv4Packet, Protocol};
 use stack_ip::reassembly::{Reassembler, ReassemblyConfig};
-use crate::trace::hex_preview;
 use stack_ip::route::{Route, RoutingTable};
 use stack_link::arp::{ArpCache, ArpIpv4, ArpOperation, ArpPacket, ARP_TTL_US};
-use stack_link::ethernet::{EthernetFrame, EtherType, MacAddr};
+use stack_link::ethernet::{EtherType, EthernetFrame, MacAddr};
 use stack_tcp::endpoint::{ConnectionSnapshot, EndpointConfig, EndpointEvent};
-use stack_tcp::SendSegment;
 use stack_tcp::segment::TcpSegment;
+use stack_tcp::SendSegment;
 use std::collections::VecDeque;
 
 /// Pending frame waiting for ARP resolution.
@@ -281,7 +281,8 @@ impl Host {
             iface.arp.clear();
         }
         let _ = self.routing.remove(prefix);
-        self.routing.add(Route::connected(prefix, interface as u32))?;
+        self.routing
+            .add(Route::connected(prefix, interface as u32))?;
         if let Some(gateway) = router {
             if !gateway.is_unspecified() {
                 self.routing.add(Route::via(
@@ -352,23 +353,25 @@ impl Host {
         let digest = self.frame_digest(&frame, None, None, None);
         out.trace_packet(
             crate::trace::TraceKind::Delivery,
-            format!("{} frame {} bytes", frame.ethertype, frame.payload.len() + 14),
+            format!(
+                "{} frame {} bytes",
+                frame.ethertype,
+                frame.payload.len() + 14
+            ),
             digest,
         );
         match frame.ethertype {
             EtherType::Arp => self.handle_arp(iface_idx, &frame.payload, now_us, &mut out),
-            EtherType::Ipv4 => {
-                match Ipv4Packet::parse(&frame.payload, true) {
-                    Ok(packet) => self.handle_ipv4(iface_idx, packet, now_us, &mut out),
-                    Err(err) => {
-                        self.dropped_bad_frame = self.dropped_bad_frame.saturating_add(1);
-                        out.trace(
-                            crate::trace::TraceKind::Drop,
-                            format!("bad IPv4 packet: {err}"),
-                        );
-                    }
+            EtherType::Ipv4 => match Ipv4Packet::parse(&frame.payload, true) {
+                Ok(packet) => self.handle_ipv4(iface_idx, packet, now_us, &mut out),
+                Err(err) => {
+                    self.dropped_bad_frame = self.dropped_bad_frame.saturating_add(1);
+                    out.trace(
+                        crate::trace::TraceKind::Drop,
+                        format!("bad IPv4 packet: {err}"),
+                    );
                 }
-            }
+            },
             other => {
                 out.trace(
                     crate::trace::TraceKind::Drop,
@@ -381,20 +384,11 @@ impl Host {
         out
     }
 
-    fn handle_arp(
-        &mut self,
-        iface_idx: usize,
-        payload: &[u8],
-        now_us: u64,
-        out: &mut HostOutput,
-    ) {
+    fn handle_arp(&mut self, iface_idx: usize, payload: &[u8], now_us: u64, out: &mut HostOutput) {
         let packet = match ArpPacket::parse(payload) {
             Ok(packet) => packet,
             Err(err) => {
-                out.trace(
-                    crate::trace::TraceKind::Drop,
-                    format!("bad ARP: {err}"),
-                );
+                out.trace(crate::trace::TraceKind::Drop, format!("bad ARP: {err}"));
                 return;
             }
         };
@@ -408,10 +402,7 @@ impl Host {
                     .insert(packet.sender_ip, packet.sender_mac, now_us, ARP_TTL_US);
             }
         }
-        out.trace(
-            crate::trace::TraceKind::Arp,
-            packet.summary(),
-        );
+        out.trace(crate::trace::TraceKind::Arp, packet.summary());
         if packet.operation == ArpOperation::Request {
             let Some(ip) = local_ip else {
                 return;
@@ -532,7 +523,8 @@ impl Host {
             Protocol::Udp => self.handle_udp(iface_idx, &packet, now_us, out),
             Protocol::Tcp => self.handle_tcp(iface_idx, &packet, now_us, out),
             other => {
-                let error = IcmpPacket::destination_unreachable(2, &packet.encode().unwrap_or_default());
+                let error =
+                    IcmpPacket::destination_unreachable(2, &packet.encode().unwrap_or_default());
                 if let Ok(mut icmp) = error {
                     if let Ok(payload) = icmp.encode() {
                         self.send_l4(
@@ -567,10 +559,7 @@ impl Host {
             );
             return;
         };
-        out.trace(
-            crate::trace::TraceKind::Icmp,
-            icmp.summary(),
-        );
+        out.trace(crate::trace::TraceKind::Icmp, icmp.summary());
         if icmp.msg_type == icmp_types::ECHO_REQUEST {
             let mut reply = match IcmpPacket::echo_reply(
                 icmp.echo_id().unwrap_or(0),
@@ -601,26 +590,18 @@ impl Host {
         now_us: u64,
         out: &mut HostOutput,
     ) {
-        let local_ip = self.interfaces[iface_idx].ip.unwrap_or(Ipv4Addr::UNSPECIFIED);
-        let datagram = match UdpDatagram::parse(
-            &packet.payload,
-            packet.header.src,
-            packet.header.dst,
-            true,
-        ) {
-            Ok(datagram) => datagram,
-            Err(err) => {
-                out.trace(
-                    crate::trace::TraceKind::Drop,
-                    format!("bad UDP: {err}"),
-                );
-                return;
-            }
-        };
-        out.trace(
-            crate::trace::TraceKind::Udp,
-            datagram.summary(),
-        );
+        let local_ip = self.interfaces[iface_idx]
+            .ip
+            .unwrap_or(Ipv4Addr::UNSPECIFIED);
+        let datagram =
+            match UdpDatagram::parse(&packet.payload, packet.header.src, packet.header.dst, true) {
+                Ok(datagram) => datagram,
+                Err(err) => {
+                    out.trace(crate::trace::TraceKind::Drop, format!("bad UDP: {err}"));
+                    return;
+                }
+            };
+        out.trace(crate::trace::TraceKind::Udp, datagram.summary());
         let candidates = [
             packet.header.dst,
             local_ip,
@@ -629,9 +610,9 @@ impl Host {
         ];
         let mut delivered = false;
         for candidate in candidates {
-            if let Some(event) = self
-                .sockets
-                .udp_input(candidate, packet.header.src, datagram.clone())
+            if let Some(event) =
+                self.sockets
+                    .udp_input(candidate, packet.header.src, datagram.clone())
             {
                 out.socket_events.push(event);
                 delivered = true;
@@ -672,32 +653,21 @@ impl Host {
         now_us: u64,
         out: &mut HostOutput,
     ) {
-        let local_ip = self.interfaces[iface_idx].ip.unwrap_or(Ipv4Addr::UNSPECIFIED);
-        let segment = match TcpSegment::parse(
-            &packet.payload,
-            packet.header.src,
-            packet.header.dst,
-            true,
-        ) {
-            Ok(segment) => segment,
-            Err(err) => {
-                out.trace(
-                    crate::trace::TraceKind::Drop,
-                    format!("bad TCP: {err}"),
-                );
-                return;
-            }
-        };
-        out.trace(
-            crate::trace::TraceKind::Tcp,
-            segment.summary(),
-        );
-        let events = self.sockets.tcp_input(
-            local_ip,
-            packet.header.src,
-            &segment,
-            now_us,
-        );
+        let local_ip = self.interfaces[iface_idx]
+            .ip
+            .unwrap_or(Ipv4Addr::UNSPECIFIED);
+        let segment =
+            match TcpSegment::parse(&packet.payload, packet.header.src, packet.header.dst, true) {
+                Ok(segment) => segment,
+                Err(err) => {
+                    out.trace(crate::trace::TraceKind::Drop, format!("bad TCP: {err}"));
+                    return;
+                }
+            };
+        out.trace(crate::trace::TraceKind::Tcp, segment.summary());
+        let events = self
+            .sockets
+            .tcp_input(local_ip, packet.header.src, &segment, now_us);
         out.socket_events.extend(events);
         self.pump_socket_sends(now_us, out);
     }
@@ -712,7 +682,10 @@ impl Host {
         if packet.header.ttl <= 1 {
             out.trace(
                 crate::trace::TraceKind::Icmp,
-                format!("TTL exceeded for {} -> {}", packet.header.src, packet.header.dst),
+                format!(
+                    "TTL exceeded for {} -> {}",
+                    packet.header.src, packet.header.dst
+                ),
             );
             if let Ok(original) = packet.encode() {
                 if let Ok(mut icmp) = IcmpPacket::time_exceeded(0, &original) {
@@ -752,10 +725,7 @@ impl Host {
         }
         let Some(route) = self.routing.lookup(dst).cloned() else {
             self.dropped_no_route = self.dropped_no_route.saturating_add(1);
-            out.trace(
-                crate::trace::TraceKind::Drop,
-                format!("no route to {dst}"),
-            );
+            out.trace(crate::trace::TraceKind::Drop, format!("no route to {dst}"));
             return;
         };
         let iface_idx = route.interface as usize;
@@ -834,7 +804,10 @@ impl Host {
             });
             out.trace(
                 crate::trace::TraceKind::Frame,
-                format!("broadcast IP {} -> {}", packet.header.src, packet.header.dst),
+                format!(
+                    "broadcast IP {} -> {}",
+                    packet.header.src, packet.header.dst
+                ),
             );
         }
     }
@@ -975,7 +948,10 @@ impl Host {
         let packet = Ipv4Packet::new(header, wire)?;
         out.trace(
             crate::trace::TraceKind::Udp,
-            format!("send {src_ip}:{src_port} -> {dst_ip}:{dst_port} {} bytes", payload.len()),
+            format!(
+                "send {src_ip}:{src_port} -> {dst_ip}:{dst_port} {} bytes",
+                payload.len()
+            ),
         );
         if dst_ip.is_broadcast() {
             self.send_l2_broadcast(0, packet, now_us, &mut out);
@@ -998,7 +974,9 @@ impl Host {
         remote_port: u16,
         now_us: u64,
     ) -> SimResult<(SocketId, HostOutput)> {
-        let (id, events) = self.sockets.tcp_connect(local_ip, remote_ip, remote_port, now_us)?;
+        let (id, events) = self
+            .sockets
+            .tcp_connect(local_ip, remote_ip, remote_port, now_us)?;
         let mut out = HostOutput {
             socket_events: events,
             ..HostOutput::default()
@@ -1157,7 +1135,6 @@ impl Host {
         digest.ack = ack;
         digest
     }
-
 }
 
 #[cfg(test)]
@@ -1240,10 +1217,7 @@ mod tests {
             .any(|t| t.summary.contains("echo request")));
 
         let out = deliver(&mut client, LINK, &echo_frame, 4_000);
-        assert!(out
-            .traces
-            .iter()
-            .any(|t| t.summary.contains("echo reply")));
+        assert!(out.traces.iter().any(|t| t.summary.contains("echo reply")));
     }
 
     #[test]
@@ -1285,30 +1259,18 @@ mod tests {
         let mut router = Host::new(&router_node, 2, config()).unwrap();
         let mut server = Host::new(&server_node, 3, config()).unwrap();
         let now = 10_000;
-        client.interfaces[0].arp.insert(
-            ArpIpv4([10, 0, 0, 1]),
-            router_mac0,
-            now,
-            ARP_TTL_US,
-        );
-        router.interfaces[0].arp.insert(
-            ArpIpv4([10, 0, 0, 2]),
-            client_mac,
-            now,
-            ARP_TTL_US,
-        );
-        router.interfaces[1].arp.insert(
-            ArpIpv4([10, 0, 1, 2]),
-            server_mac,
-            now,
-            ARP_TTL_US,
-        );
-        server.interfaces[0].arp.insert(
-            ArpIpv4([10, 0, 1, 1]),
-            router_mac1,
-            now,
-            ARP_TTL_US,
-        );
+        client.interfaces[0]
+            .arp
+            .insert(ArpIpv4([10, 0, 0, 1]), router_mac0, now, ARP_TTL_US);
+        router.interfaces[0]
+            .arp
+            .insert(ArpIpv4([10, 0, 0, 2]), client_mac, now, ARP_TTL_US);
+        router.interfaces[1]
+            .arp
+            .insert(ArpIpv4([10, 0, 1, 2]), server_mac, now, ARP_TTL_US);
+        server.interfaces[0]
+            .arp
+            .insert(ArpIpv4([10, 0, 1, 1]), router_mac1, now, ARP_TTL_US);
         let src = "10.0.0.2".parse().unwrap();
         let dst = "10.0.1.2".parse().unwrap();
         let mut out = HostOutput::default();
@@ -1329,12 +1291,7 @@ mod tests {
 
     impl NodeConfig {
         fn routing(&mut self, gateway: Ipv4Addr) {
-            self.add_route(Route::via(
-                Ipv4Prefix::default_route(),
-                gateway,
-                0,
-                10,
-            ));
+            self.add_route(Route::via(Ipv4Prefix::default_route(), gateway, 0, 10));
         }
     }
 
@@ -1365,18 +1322,11 @@ mod tests {
         let header = Ipv4Header::new(src_ip, dst_ip, Protocol::Udp);
         let packet = Ipv4Packet::new(header, payload).unwrap();
         let src_mac = MacAddr::from_seed(55);
-        let frame = EthernetFrame::ipv4(
-            host.interfaces[0].mac,
-            src_mac,
-            packet.encode().unwrap(),
-        )
-        .unwrap();
-        host.interfaces[0].arp.insert(
-            ArpIpv4(src_ip.octets()),
-            src_mac,
-            0,
-            ARP_TTL_US,
-        );
+        let frame =
+            EthernetFrame::ipv4(host.interfaces[0].mac, src_mac, packet.encode().unwrap()).unwrap();
+        host.interfaces[0]
+            .arp
+            .insert(ArpIpv4(src_ip.octets()), src_mac, 0, ARP_TTL_US);
         let out = host.receive_frame(LINK, &frame, 10);
         assert!(out.frames.iter().any(|f| {
             Ipv4Packet::parse(&f.frame.payload, true)

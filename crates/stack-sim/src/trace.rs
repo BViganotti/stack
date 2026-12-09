@@ -1,9 +1,9 @@
 //! Bounded packet/event traces with a deterministic content hash.
 
 use crate::ids::{LinkId, NodeId};
-use std::collections::VecDeque;
 use stack_ip::ipv4::Ipv4Addr;
 use stack_link::MacAddr;
+use std::collections::VecDeque;
 
 /// Lowercase hex preview capped at `limit` bytes.
 pub fn hex_preview(bytes: &[u8], limit: usize) -> String {
@@ -299,7 +299,14 @@ mod tests {
     fn ring_evicts_but_total_and_hash_progress() {
         let mut log = TraceLog::new(2);
         for i in 0..5 {
-            log.push(i, Some(NodeId(1)), Some(LinkId(1)), TraceKind::Frame, "frame", None);
+            log.push(
+                i,
+                Some(NodeId(1)),
+                Some(LinkId(1)),
+                TraceKind::Frame,
+                "frame",
+                None,
+            );
         }
         assert_eq!(log.len(), 2);
         assert_eq!(log.total(), 5);

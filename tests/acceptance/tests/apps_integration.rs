@@ -50,13 +50,11 @@ fn transfer_round_trips_many_sizes_and_statuses() {
 fn dns_zone_cname_nxdomain_and_resolver_cache() {
     let mut zone = DnsZone::new(DnsName::parse("stack.local").unwrap(), 16);
     zone.add_a("files.stack.local", "10.0.1.10", 120).unwrap();
-    zone.add_cname("www.stack.local", "files.stack.local", 120).unwrap();
+    zone.add_cname("www.stack.local", "files.stack.local", 120)
+        .unwrap();
     let server = DnsServer::new(zone);
     let mut resolver = DnsResolver::new(1);
-    let wire = match resolver
-        .query("www.stack.local", DnsType::A, 0)
-        .unwrap()
-    {
+    let wire = match resolver.query("www.stack.local", DnsType::A, 0).unwrap() {
         QueryStart::Sent { wire, .. } => wire,
         _ => panic!("expected send"),
     };
@@ -69,7 +67,10 @@ fn dns_zone_cname_nxdomain_and_resolver_cache() {
         QueryStart::Cached(cached) => assert!(cached.cached),
         _ => panic!("cache expected"),
     }
-    let wire = match resolver.query("missing.stack.local", DnsType::A, 0).unwrap() {
+    let wire = match resolver
+        .query("missing.stack.local", DnsType::A, 0)
+        .unwrap()
+    {
         QueryStart::Sent { wire, .. } => wire,
         _ => panic!("expected send"),
     };
@@ -88,9 +89,13 @@ fn dns_resolver_retransmits_and_expires() {
         _ => panic!(),
     };
     let events = resolver.poll(1000);
-    assert!(events.iter().any(|e| matches!(e, ResolverEvent::Send { id: got, .. } if *got == id)));
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, ResolverEvent::Send { id: got, .. } if *got == id)));
     let events = resolver.poll(2000);
-    assert!(events.iter().any(|e| matches!(e, ResolverEvent::Timeout { id: got } if *got == id)));
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, ResolverEvent::Timeout { id: got } if *got == id)));
     assert_eq!(resolver.pending(), 0);
 }
 
@@ -124,7 +129,13 @@ fn dhcp_full_lifecycle_release_and_expiry() {
     bad.chaddr[0] = 0xff;
     bad.hlen = 6;
     let _ = server.handle(&bad, 0);
-    assert_eq!(server.handle(&DhcpMessage::client(2, mac, DhcpMessageType::Unknown(99)), 0), None);
+    assert_eq!(
+        server.handle(
+            &DhcpMessage::client(2, mac, DhcpMessageType::Unknown(99)),
+            0
+        ),
+        None
+    );
 }
 
 #[test]

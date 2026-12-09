@@ -20,8 +20,14 @@ const CORPUS: &[(&str, &[u8])] = &[
     ("arp-request", include_bytes!("../corpus/arp-request.bin")),
     ("ipv4-icmp", include_bytes!("../corpus/ipv4-icmp.bin")),
     ("ipv4-tcp-syn", include_bytes!("../corpus/ipv4-tcp-syn.bin")),
-    ("ipv4-dns-query", include_bytes!("../corpus/ipv4-dns-query.bin")),
-    ("dhcp-discover", include_bytes!("../corpus/dhcp-discover.bin")),
+    (
+        "ipv4-dns-query",
+        include_bytes!("../corpus/ipv4-dns-query.bin"),
+    ),
+    (
+        "dhcp-discover",
+        include_bytes!("../corpus/dhcp-discover.bin"),
+    ),
 ];
 
 #[derive(Default)]

@@ -12,7 +12,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     header.identification = 0x1234;
     let packet = Ipv4Packet::new(header, payload)?;
     let fragments = packet.fragment(600)?;
-    println!("original={} bytes fragments={}", packet.len(), fragments.len());
+    println!(
+        "original={} bytes fragments={}",
+        packet.len(),
+        fragments.len()
+    );
     let mut reassembler = Reassembler::new(ReassemblyConfig::default());
     let mut complete = None;
     for (i, fragment) in fragments.iter().enumerate().rev() {
