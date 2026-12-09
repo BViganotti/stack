@@ -234,6 +234,12 @@ impl From<u32> for Value {
     }
 }
 
+impl From<u8> for Value {
+    fn from(value: u8) -> Self {
+        Self::Int(i64::from(value))
+    }
+}
+
 impl From<u16> for Value {
     fn from(value: u16) -> Self {
         Self::Int(i64::from(value))

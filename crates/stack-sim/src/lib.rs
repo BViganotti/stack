@@ -14,7 +14,9 @@ pub mod topology;
 pub mod trace;
 
 pub use error::{SimError, SimResult};
-pub use apps::{ClientPhase, ClientStatus, TransferResult, DEMO_FILE, DEMO_FILE_DNS};
+pub use apps::{
+    ClientPhase, ClientStatus, LeaseSnapshot, TransferResult, DEMO_FILE, DEMO_FILE_DNS,
+};
 pub use event::EventQueue;
 pub use host::{Host, HostConfig, HostOutput, HostTrace, Interface, OutFrame};
 pub use ids::{LinkId, NodeId};

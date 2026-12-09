@@ -71,6 +71,17 @@ pub struct TransferResult {
     pub duration_us: u64,
 }
 
+/// A DHCP lease reported to the Studio.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeaseSnapshot {
+    /// Client MAC in colon form.
+    pub mac: String,
+    /// Assigned address.
+    pub ip: Ipv4Addr,
+    /// Expiry time in microseconds.
+    pub expires_us: u64,
+}
+
 /// Client app diagnostics for the Studio.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClientStatus {
@@ -212,6 +223,22 @@ impl HostApps {
         match self {
             Self::Router(app) => Some(app.dhcp.len()),
             _ => None,
+        }
+    }
+
+    /// DHCP lease rows when this host runs a DHCP server.
+    pub fn dhcp_lease_list(&self) -> Vec<LeaseSnapshot> {
+        match self {
+            Self::Router(app) => app
+                .dhcp
+                .leases()
+                .map(|lease| LeaseSnapshot {
+                    mac: lease.mac.to_string(),
+                    ip: lease.ip,
+                    expires_us: lease.expires_us,
+                })
+                .collect(),
+            _ => Vec::new(),
         }
     }
 
